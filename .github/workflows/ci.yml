@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # 공개 저장소에 개인 문서·기록·비밀값이 올라오면 실패한다
+  private-files:
+    name: 개인 폴더 확인
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          # 목록은 -c core.quotePath=false로 읽어 한글 이름도 그대로 본다
+          found=$(git -c core.quotePath=false ls-files | grep -iE '^(docs|reports|data)(/|$)|(^|/)\.env($|\.)|\.(db|sqlite3?|wav|m4a|webm)$' | grep -vE '(^|/)\.env\.example$' || true)
+          if [ -n "$found" ]; then
+            echo "::error::올리면 안 되는 파일이 있습니다. 저장소에서 빼 주세요."
+            echo "$found"
+            exit 1
+          fi
