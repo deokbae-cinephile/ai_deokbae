@@ -1,0 +1,44 @@
+# 개인 문서와 보고서: 공개 저장소에 올리지 않는다 (AGENTS.md 2절)
+/docs
+/reports
+# 대화 기록·녹음·사진·푸시 키 등 서버가 만드는 자료
+/data
+
+# 비밀값
+.env
+.env.*
+!.env.example
+
+# macOS
+.DS_Store
+
+# Python (슬래시 없이 적어 같은 이름의 심볼릭 링크도 막는다)
+__pycache__
+*.py[cod]
+venv
+.venv
+
+# Node
+node_modules
+
+# Swift
+.build
+
+# 빌드·검사 결과
+dist/
+build/
+test-results/
+playwright-report/
+.coverage
+
+# 로그와 DB
+logs
+*.log
+*.db
+*.db-shm
+*.db-wal
+*.sqlite*
+
+# IDE
+.vscode/
+.idea/

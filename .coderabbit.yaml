@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit 설정. 공식 스키마에 없는 키를 넣으면 설정 전체가 무시되므로 새 항목은 위 스키마로 확인한다.
+
+language: ko-KR # 리뷰 코멘트를 한국어로
+
+tone_instructions: "간결하고 근거 있게. 사소한 취향 차이는 말하지 말고 개인 정보, 보안, 버그, 접근성, 타입 문제만 짚는다."
+
+reviews:
+  profile: chill
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - main
+
+  path_filters:
+    - "!**/package-lock.json"
+    - "!**/dist/**"
+    - "!**/*.md"
