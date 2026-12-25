@@ -44,3 +44,8 @@ logs
 # IDE
 .vscode/
 .idea/
+
+# 받아쓰기 도우미 빌드 결과
+voice/build
+.ruff_cache
+.pytest_cache
