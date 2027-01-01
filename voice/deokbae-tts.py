@@ -23,7 +23,7 @@ from mlx_audio.tts.utils import load  # noqa: E402
 TEMPERATURE = 0.9
 SEED = 2100
 # 말 빠르기(1이면 모델이 읽은 그대로)와 문장 끝에서 쉬는 시간(초)
-SPEED = 0.92
+SPEED = 1
 PAUSE = 0.5
 
 
