@@ -74,6 +74,15 @@ export function App() {
     bottom.current?.scrollIntoView({ block: 'end' })
   }, [lines])
 
+  useEffect(() => {
+    // 키보드가 열려 대화 칸이 줄어들면 최근 대화가 아래로 밀려나므로 다시 맞춘다
+    const keep = () => {
+      if (document.activeElement?.id === 'draft') bottom.current?.scrollIntoView({ block: 'end' })
+    }
+    window.addEventListener('resize', keep)
+    return () => window.removeEventListener('resize', keep)
+  }, [])
+
   const add = (line: Omit<Line, 'key'>) => {
     const key = `new-${++count.current}`
     setLines((all) => [...all, { ...line, key }])
@@ -352,11 +361,16 @@ export function App() {
       <main className="flex min-h-0 flex-1 flex-col px-4">
         {/* 얼굴은 다른 탭에서도 지우지 않고 가려만 둔다 (다시 만들면 느리다) */}
         <div className={tab === 'chat' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
-          <canvas ref={canvas} aria-hidden="true" className="mx-auto aspect-square w-[min(64vw,34dvh)] shrink-0" />
+          {/* 키보드가 열리면 얼굴을 줄여 대화가 보일 자리를 남긴다 */}
+          <canvas
+            ref={canvas}
+            aria-hidden="true"
+            className="mx-auto mt-6 aspect-square w-[min(64vw,34dvh)] shrink-0 [@media(max-height:500px)]:mt-1 [@media(max-height:500px)]:w-[18dvh]"
+          />
           <p role="status" className="min-h-8 shrink-0 text-center">
             {notice || LABEL[mood] || (waiting ? '"덕배형"이라고 불러 줘' : '')}
           </p>
-          <section aria-label="대화" tabIndex={0} className="min-h-0 flex-1 overflow-y-auto py-2">
+          <section aria-label="대화" tabIndex={0} className="fade-edges min-h-0 flex-1 overflow-y-auto">
             <ol className="flex flex-col gap-3">
               {seen.map((line, i) => (
                 <li key={line.key} className={line.role === 'user' ? 'ml-10 self-end' : 'mr-4 self-start'}>
@@ -458,7 +472,7 @@ export function App() {
           <section
             aria-label={TABS.find(([name]) => name === tab)?.[1]}
             tabIndex={0}
-            className="min-h-0 flex-1 overflow-y-auto pt-4 pb-8"
+            className="fade-edges min-h-0 flex-1 overflow-y-auto"
           >
             {tab === 'today' ? (
               <TodayView />

@@ -38,6 +38,8 @@ cd android && ./gradlew installDebug
 | 측면 버튼으로 부르기 | `adb shell cmd role add-role-holder android.app.role.ASSISTANT io.github.deokbae` 뒤 `adb shell input keyevent --longpress KEYCODE_ASSIST` |
 | 예약한 알림 보기 | `adb shell dumpsys alarm \| grep deokbae` |
 
+안드로이드 15부터는 앱이 상태 표시줄과 아래 버튼 줄 밑까지 펼쳐집니다. 화면 틀을 고치면 안드로이드 15 이상에서, 없으면 `setContentView` 앞에 `window.setDecorFitsSystemWindows(false)`를 잠시 넣고 확인합니다. 버튼 방식(`adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton`, 제스처 방식 `…navbar.gestural`은 `disable`)에서 탭이 가리지 않는지, 키보드를 열었을 때 입력칸이 보이는지 봅니다.
+
 음성 대화는 크롬의 `--use-file-for-fake-audio-capture`에 WAV를 넣어 처음부터 끝까지 시험할 수 있습니다.
 
 ## 지키는 것

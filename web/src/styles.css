@@ -43,3 +43,30 @@ button {
   outline: 2px solid var(--color-ink);
   outline-offset: 2px;
 }
+
+/* 목록이 위아래에서 잘릴 때 글이 뚝 끊기지 않고 흐려지며 사라진다.
+   띠가 자기 자리를 차지하므로 맨 위와 맨 아래까지 가면 아무 글도 가리지 않는다 */
+.fade-edges {
+  /* 새 대화나 초점이 간 단추가 흐린 띠 밑에 멈추지 않게 한다 */
+  scroll-padding-block: 1.75rem;
+}
+.fade-edges::before,
+.fade-edges::after {
+  content: '';
+  position: sticky;
+  z-index: 1;
+  display: block;
+  height: 1.75rem;
+  pointer-events: none;
+  backdrop-filter: blur(3px);
+}
+.fade-edges::before {
+  top: 0;
+  background: linear-gradient(to bottom, var(--color-ground), transparent);
+  mask-image: linear-gradient(to bottom, #000 40%, transparent);
+}
+.fade-edges::after {
+  bottom: 0;
+  background: linear-gradient(to top, var(--color-ground), transparent);
+  mask-image: linear-gradient(to top, #000 40%, transparent);
+}
