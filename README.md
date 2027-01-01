@@ -49,7 +49,7 @@
 
 - **화면:** React, Vite, TypeScript, Tailwind CSS, Zod (PWA)
 - **서버:** Python, FastAPI, SQLite
-- **음성:** macOS 내장 받아쓰기와 목소리(Swift 도우미)
+- **음성:** macOS 내장 받아쓰기(Swift 도우미), Qwen3-TTS로 만든 덕배 목소리(mlx-audio)
 - **LLM:** LM Studio(OpenAI 호환 API, 로컬 모델)
 - **테스트:** Vitest, Testing Library, axe, Playwright, pytest
 - **접속:** Tailscale Serve(내 기기만)

@@ -9,7 +9,7 @@
 서버 (FastAPI, 127.0.0.1에만 열림)
    ├─ 듣기      Swift 도우미 → macOS SpeechTranscriber
    ├─ 생각      LM Studio (OpenAI 호환 API, 로컬 모델)
-   ├─ 말하기    Swift 도우미 → macOS 내장 목소리
+   ├─ 말하기    Qwen3-TTS 도우미(로컬) → 안 되면 macOS 내장 목소리
    ├─ 챙기기    일정·할 일·짧은 알림·브리핑 → 웹 푸시
    ├─ 문서      vault/ 읽기와 찾기, 정해진 문서에 쓰기
    └─ 바깥 정보  날씨, 출조 일정(읽기만), 검색(부탁할 때만)
@@ -21,6 +21,17 @@
 3. 모델이 필요한 기능(일정 찾기 등)을 고르면 서버가 실행한다
 4. 답이 나오는 대로 글을 보내고, 문장이 끝날 때마다 소리로 만들어 보낸다
 5. 화면이 소리를 틀면서 길이와 모음에 맞춰 입을 움직인다
+
+## 덕배 목소리
+`voice/deokbae-tts.py`가 모델을 켜 둔 채 문장을 하나씩 받아 읽습니다. 서버와 파이썬 버전이 달라 따로 돌립니다.
+
+```bash
+python3.12 -m venv voice/venv
+voice/venv/bin/pip install -r voice/requirements.txt
+voice/venv/bin/hf download mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit   # 약 3GB, 처음 한 번
+```
+
+본 목소리는 `data/voice-ref/deokbae.wav`, 그 대사는 `deokbae.txt`에 둡니다(AI로 만든 목소리이며 매일 백업에 담깁니다). 없거나 켜지지 않으면 맥 내장 목소리로 읽습니다.
 
 ## 역할 나누기
 

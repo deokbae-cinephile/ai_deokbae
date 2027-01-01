@@ -34,7 +34,7 @@ AI 개발 에이전트가 AI 덕배를 개발·테스트할 때 지키는 규칙
 ## 4. 기술 스택과 코딩 원칙
 - **화면**: React, Vite, TypeScript(strict), Tailwind CSS, Zod. PWA로 만든다.
 - **서버**: Python, FastAPI, SQLite. 동기 작업은 `asyncio.to_thread`로 부른다.
-- **음성**: macOS 내장 받아쓰기(`SpeechTranscriber`)와 목소리를 Swift 도우미로 부른다. macOS 26 이상.
+- **음성**: macOS 내장 받아쓰기(`SpeechTranscriber`)를 Swift 도우미로 부른다. 말하기는 Qwen3-TTS(mlx-audio) 도우미 `voice/deokbae-tts.py`를 켜 두고 쓰며, 안 되면 맥 내장 `say`로 읽는다. 본 목소리는 `data/voice-ref/`에 두고 커밋하지 않는다. macOS 26 이상.
 - **LLM**: LM Studio의 OpenAI 호환 API. 모델 이름은 설정에서 읽고 코드에 박지 않는다.
 - **원칙**: 요청한 기능만 가장 단순하게. `any`·`as` 단언 금지, 외부 입력은 검증, 로딩·오류·빈 상태 처리.
 - **이식성**: 다른 맥으로 옮겨 쓴다. 경로·계정·접속 주소를 코드에 박지 않는다.

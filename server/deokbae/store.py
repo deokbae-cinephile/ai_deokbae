@@ -102,7 +102,7 @@ DEFAULTS: dict[str, Any] = {
     # 사용자를 부르는 이름. 비워 두면 부르지 않는다
     "call_me": "",
     "tone": "편한 존댓말로 짧게",
-    "voice": "Reed",
+    "voice": "Deokbae",
     "mute": False,
     "briefing": "08:00",
     "evening": "21:00",

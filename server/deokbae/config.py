@@ -30,6 +30,10 @@ DATA_DIR = _path("DEOKBAE_DATA", ROOT / "data")
 VAULT_DIR = _path("DEOKBAE_VAULT", ROOT / "vault")
 WEB_DIR = _path("DEOKBAE_WEB", ROOT / "web" / "dist")
 VOICE_BIN = _path("DEOKBAE_VOICE", ROOT / "voice" / "build" / "deokbae-voice")
+# 덕배 목소리: 도우미를 돌릴 파이썬, 모델, 본 목소리(같은 이름의 .txt에 대사)
+TTS_PYTHON = _path("DEOKBAE_TTS_PYTHON", ROOT / "voice" / "venv" / "bin" / "python")
+TTS_MODEL = os.getenv("DEOKBAE_TTS_MODEL") or "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit"
+TTS_SAMPLE = _path("DEOKBAE_TTS_SAMPLE", DATA_DIR / "voice-ref" / "deokbae.wav")
 BACKUP_DIR = _path("DEOKBAE_BACKUP", ROOT.parent / "ai_deokbae-backup")
 PORT = int(os.getenv("DEOKBAE_PORT") or 8790)
 

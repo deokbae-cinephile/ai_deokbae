@@ -34,7 +34,13 @@ def make() -> Path:
             out.close()
         with open(os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as raw, tarfile.open(fileobj=raw, mode="w:gz") as tar:
             tar.add(copy, "data/deokbae.db")
-            for path, name in ((config.DATA_DIR / "push_keys.json", "data/push_keys.json"), (config.ROOT / ".env", ".env")):
+            for path, name in (
+                (config.DATA_DIR / "push_keys.json", "data/push_keys.json"),
+                (config.ROOT / ".env", ".env"),
+                # 본 목소리를 잃으면 같은 목소리를 다시 만들 수 없다
+                (config.TTS_SAMPLE, "data/voice-ref/deokbae.wav"),
+                (config.TTS_SAMPLE.with_suffix(".txt"), "data/voice-ref/deokbae.txt"),
+            ):
                 if path.is_file():
                     tar.add(path, name)
             if config.VAULT_DIR.is_dir():

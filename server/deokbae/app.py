@@ -28,8 +28,13 @@ IMAGES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     running = asyncio.create_task(jobs.loop())
+    # 첫 대답이 늦지 않게 목소리 모델을 미리 올린다
+    warming = asyncio.create_task(voice.talker.warm()) if store.settings()["voice"] == voice.DEOKBAE else None
     yield
     running.cancel()
+    if warming:
+        warming.cancel()
+    voice.talker.close()
 
 
 app = FastAPI(title="AI 덕배", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -301,7 +306,7 @@ async def status():
 class Settings(BaseModel):
     call_me: str | None = Field(None, max_length=20)
     tone: str | None = Field(None, max_length=60)
-    voice: Literal["Reed", "Eddy", "Rocko", "Grandpa", "Yuna"] | None = None
+    voice: Literal["Deokbae", "Reed", "Eddy", "Rocko", "Grandpa", "Yuna"] | None = None
     mute: bool | None = None
     briefing: str | None = None
     evening: str | None = None
@@ -334,7 +339,7 @@ async def put_settings(given: Settings):
 
 
 @app.get("/api/voice")
-async def sample(name: Literal["Reed", "Eddy", "Rocko", "Grandpa", "Yuna"]):
+async def sample(name: Literal["Deokbae", "Reed", "Eddy", "Rocko", "Grandpa", "Yuna"]):
     return Response(await voice.speak("안녕하세요, 덕배예요. 오늘도 잘 부탁해요.", name), media_type="audio/wav")
 
 
