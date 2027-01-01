@@ -6,7 +6,7 @@
 > **지금 상태:** 위젯을 눌러 말하고 소리로 답을 듣는 데까지 돼요. 알림, 브리핑, 기록 화면은 만들고 있어요([로드맵](./documents/ROADMAP.md)).
 
 <p>
-  <img src="assets/widget.png" alt="검은 홈 화면 위의 위젯. 왼쪽에 덕배 얼굴, 오른쪽에 오늘 일정과 할 일" width="240">
+  <img src="assets/widget.png" alt="검은 홈 화면 위의 위젯. 위에 덕배 얼굴, 아래에 오늘 일정과 할 일" width="240">
   <img src="assets/chat.png" alt="덕배 얼굴 아래로 내일 일정을 묻고 답한 대화가 보이는 화면" width="240">
 </p>
 

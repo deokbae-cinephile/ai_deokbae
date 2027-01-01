@@ -14,7 +14,7 @@ import kotlin.concurrent.thread
 import org.json.JSONException
 import org.json.JSONObject
 
-/** 홈 화면 위젯: 왼쪽에 얼굴, 오른쪽에 오늘. 어디를 눌러도 앱이 열리며 바로 듣는다 */
+/** 홈 화면 위젯: 위에 얼굴, 아래에 오늘. 어디를 눌러도 앱이 열리며 바로 듣는다 */
 class TodayWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         show(context)
