@@ -27,6 +27,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import java.io.ByteArrayOutputStream
 import kotlin.concurrent.thread
 import org.json.JSONObject
@@ -53,13 +54,15 @@ class MainActivity : Activity() {
         web.settings.mediaPlaybackRequiresUserGesture = false
         web.webViewClient = Pages()
         web.webChromeClient = Asks()
-        // 상태 표시줄과 키보드에 가리지 않게 한다
-        web.setOnApplyWindowInsetsListener { view, insets ->
+        // 상태 표시줄·아래 버튼 줄·키보드에 가리지 않게 한다. WebView는 자기 여백을 웹 화면에 반영하지 않아 바깥 틀에 준다
+        val frame = FrameLayout(this)
+        frame.addView(web)
+        frame.setOnApplyWindowInsetsListener { view, insets ->
             val edge = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime() or WindowInsets.Type.displayCutout())
             view.setPadding(edge.left, edge.top, edge.right, edge.bottom)
             WindowInsets.CONSUMED
         }
-        setContentView(web)
+        setContentView(frame)
         take(intent)
         web.loadUrl(address())
         if (todo.isEmpty() && share == null) offerWidget()

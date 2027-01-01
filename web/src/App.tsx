@@ -352,7 +352,7 @@ export function App() {
       <main className="flex min-h-0 flex-1 flex-col px-4">
         {/* 얼굴은 다른 탭에서도 지우지 않고 가려만 둔다 (다시 만들면 느리다) */}
         <div className={tab === 'chat' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
-          <canvas ref={canvas} aria-hidden="true" className="mx-auto aspect-square w-[min(64vw,34dvh)] shrink-0" />
+          <canvas ref={canvas} aria-hidden="true" className="mx-auto mt-6 aspect-square w-[min(64vw,34dvh)] shrink-0" />
           <p role="status" className="min-h-8 shrink-0 text-center">
             {notice || LABEL[mood] || (waiting ? '"덕배형"이라고 불러 줘' : '')}
           </p>
