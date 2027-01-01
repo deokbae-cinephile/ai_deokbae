@@ -8,5 +8,6 @@
     <string name="widget_waiting">맥에 연결하고 있어</string>
     <string name="channel_alarm">일정과 알림</string>
     <string name="channel_daily">아침 브리핑과 저녁 정리</string>
+    <string name="guide">길 안내</string>
     <string name="later">10분 뒤 다시</string>
 </resources>

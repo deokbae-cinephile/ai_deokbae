@@ -173,7 +173,7 @@ async def today():
 async def get_alarms():
     """휴대폰 앱이 받아 가서 미리 맞춰 둔다"""
     store.save_settings({"phone_seen": store.stamp()})
-    return {"alarms": await alarms.planned()}
+    return {"alarms": await alarms.planned(), "locked": store.settings()["locked"]}
 
 
 class Here(BaseModel):
@@ -184,7 +184,7 @@ class Here(BaseModel):
 @app.post("/api/here")
 def set_here(given: Here):
     """앱을 쓸 때의 위치. 약 1km로 줄여 마지막 것만 둔다"""
-    store.save_settings({"here": [round(given.lat, 2), round(given.lon, 2)]})
+    store.save_settings({"here": [round(given.lat, 2), round(given.lon, 2)], "here_at": store.stamp()})
     return {"ok": True}
 
 
@@ -218,8 +218,8 @@ async def models():
 
 
 @app.get("/api/briefing/{name}")
-async def make_briefing(name: Literal["briefing", "evening"]):
-    return await (briefing.morning() if name == "briefing" else briefing.evening())
+async def make_briefing(name: Literal["briefing", "evening", "fishing"]):
+    return await {"briefing": briefing.morning, "evening": briefing.evening, "fishing": briefing.fishing}[name]()
 
 
 class NewEvent(BaseModel):
@@ -379,6 +379,8 @@ class Settings(BaseModel):
     private_push: bool | None = None
     place: str | None = Field(None, max_length=40)
     wake: bool | None = None
+    leave: bool | None = None
+    locked: bool | None = None
     navi: Literal["네이버 지도", "티맵", "카카오맵"] | None = None
     model: str | None = Field(None, max_length=200)
 

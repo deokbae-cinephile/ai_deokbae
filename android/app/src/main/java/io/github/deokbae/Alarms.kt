@@ -27,7 +27,9 @@ object Alarms {
     @Synchronized
     fun refresh(context: Context) {
         val fresh = try {
-            JSONObject(Server.get("/api/alarms")).getJSONArray("alarms")
+            val body = JSONObject(Server.get("/api/alarms"))
+            kept(context).edit().putBoolean("locked", body.optBoolean("locked", true)).apply()
+            body.getJSONArray("alarms")
         } catch (_: java.io.IOException) {
             return
         } catch (_: JSONException) {
@@ -38,6 +40,9 @@ object Alarms {
         for (i in 0 until old.length()) cancel(context, old.getJSONObject(i))
         arrange(context)
     }
+
+    /** 잠금 화면에서도 들을지. 맥의 설정을 알림과 함께 받아 둔다 */
+    fun listensWhenLocked(context: Context) = kept(context).getBoolean("locked", true)
 
     private fun list(context: Context) = JSONArray(kept(context).getString("list", "[]"))
 
@@ -67,7 +72,7 @@ object Alarms {
     /** 브리핑은 그때 새로 받고, 받지 못하면 미리 받아 둔 글을 쓴다 */
     fun ring(context: Context, alarm: JSONObject) {
         val kind = alarm.getString("kind")
-        val daily = kind == "briefing" || kind == "evening"
+        val daily = alarm.optBoolean("read")
         val body = if (!daily) alarm.getString("body") else try {
             JSONObject(Server.get("/api/briefing/$kind", 8000)).getString("text")
         } catch (_: java.io.IOException) {
@@ -81,7 +86,7 @@ object Alarms {
     private fun show(context: Context, alarm: JSONObject, body: String) {
         val manager = context.getSystemService(NotificationManager::class.java)
         val kind = alarm.getString("kind")
-        val daily = kind == "briefing" || kind == "evening"
+        val daily = alarm.optBoolean("read")
         val channel = if (daily) "daily" else "alarm"
         manager.createNotificationChannel(
             NotificationChannel(channel, context.getString(if (daily) R.string.channel_daily else R.string.channel_alarm), NotificationManager.IMPORTANCE_HIGH),
@@ -97,6 +102,12 @@ object Alarms {
             .setCategory(if (daily) Notification.CATEGORY_STATUS else Notification.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setContentIntent(PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+        val way = alarm.optString("open")
+        if (way.isNotEmpty()) {
+            val go = Intent(Intent.ACTION_VIEW, Uri.parse(way))
+            val press = PendingIntent.getActivity(context, 0, go, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            notice.addAction(Notification.Action.Builder(null, context.getString(R.string.guide), press).build())
+        }
         if (!daily) {
             val later = Intent(context, AlarmReceiver::class.java).setAction(LATER).setData(Uri.fromParts("later", id, null)).putExtra("alarm", alarm.toString())
             val press = PendingIntent.getBroadcast(context, 0, later, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)

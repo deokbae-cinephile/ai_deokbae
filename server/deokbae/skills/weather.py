@@ -129,6 +129,21 @@ def card(w: dict, place: str, at: str) -> dict:
     return {"kind": "weather", "title": f"{place} 날씨", **w, "at": at}
 
 
+async def waves(lat: float, lon: float, on: date) -> float | None:
+    """그날 가장 높은 파도(m). 바다가 아니거나 받지 못하면 None"""
+    name = f"waves:{lat:.2f},{lon:.2f}"
+    saved = store.cached(name)
+    if not saved or store.now() - datetime.fromisoformat(saved[1]) > FRESH:
+        try:
+            params = {"latitude": lat, "longitude": lon, "timezone": "Asia/Seoul", "forecast_days": 8, "daily": "wave_height_max"}
+            store.cache(name, await _get("https://marine-api.open-meteo.com/v1/marine", params))
+            saved = store.cached(name)
+        except httpx.HTTPError, ValueError:
+            return None
+    daily = (saved[0] if saved else {}).get("daily", {})
+    return dict(zip(daily.get("time", []), daily.get("wave_height_max", []), strict=False)).get(on.isoformat())
+
+
 def spot() -> dict | None:
     """날씨를 볼 곳: 앱을 쓸 때의 마지막 위치. 기본 지역에서 멀지 않거나 위치를 모르면 기본 지역"""
     s = store.settings()

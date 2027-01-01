@@ -43,6 +43,8 @@ export function App() {
   const [tab, setTab] = useState<Tab>('chat')
   const [photo, setPhoto] = useState('')
   const [wake, setWake] = useState(false)
+  // 잠금 화면 위에서 열었으면 지난 대화와 다른 화면을 가린다
+  const [locked, setLocked] = useState(() => window.location.hash === '#listen-locked')
   const spot = useRef<{ lat: number; lon: number } | null>(null)
   const looked = useRef(0)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -221,7 +223,12 @@ export function App() {
 
   /** 앱이나 위젯, 알림이 시킨 일 */
   function work_(what: string) {
-    if (what === 'listen') {
+    if (what === 'unlocked') return setLocked(false)
+    if (what === 'listen' || what === 'listen-locked') {
+      if (what === 'listen-locked') {
+        setLocked(true)
+        setLines([])
+      }
       setTab('chat')
       void talk()
     } else if (what.startsWith('read-')) void brief(what.slice(5))
@@ -338,6 +345,7 @@ export function App() {
   const busy = mood === 'think' || mood === 'speak'
   const listening = mood === 'listen'
   const offline = mood === 'sleep'
+  const seen = locked ? lines.filter((l) => l.key.startsWith('new-')) : lines
   return (
     <div className="mx-auto flex h-full max-w-2xl flex-col">
       <h1 className="sr-only">AI Deokbae</h1>
@@ -350,7 +358,7 @@ export function App() {
           </p>
           <section aria-label="대화" tabIndex={0} className="min-h-0 flex-1 overflow-y-auto py-2">
             <ol className="flex flex-col gap-3">
-              {lines.map((line, i) => (
+              {seen.map((line, i) => (
                 <li key={line.key} className={line.role === 'user' ? 'ml-10 self-end' : 'mr-4 self-start'}>
                   <span className="sr-only">{line.role === 'user' ? '나: ' : '덕배: '}</span>
                   {line.text && (
@@ -364,7 +372,7 @@ export function App() {
                     <CardView
                       key={n}
                       card={card}
-                      onConfirm={i === lines.length - 1 ? () => void confirm(card) : undefined}
+                      onConfirm={i === seen.length - 1 ? () => void confirm(card) : undefined}
                     />
                   ))}
                   {line.role === 'assistant' && line.id && (
@@ -462,7 +470,7 @@ export function App() {
           </section>
         )}
       </main>
-      <nav aria-label="화면" className="flex shrink-0 border-t-2 border-line">
+      <nav aria-label="화면" hidden={locked} className={locked ? '' : 'flex shrink-0 border-t-2 border-line'}>
         {TABS.map(([name, label]) => (
           <button
             key={name}

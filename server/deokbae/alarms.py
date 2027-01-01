@@ -2,13 +2,33 @@
 
 from datetime import date, datetime, time, timedelta
 
-from . import dates, store
+from . import dates, leave, store
 from .jobs import AT, aheads
 from .skills import SkillError, reminders, schedule, todos, trips
 from .skills.registry import josa
 
 DAYS = 14
 LIMIT = 200
+# 울릴 때 맥에서 새로 받고, 누르면 소리로 읽는 것
+READ = ("briefing", "evening", "fishing")
+
+
+FISHING = time(19, 0)  # 출조 전날 저녁, 짐을 챙길 때
+
+
+def _spot(trip: dict) -> dict | None:
+    return {"name": trip["place"], "lat": trip["lat"], "lon": trip["lon"]} if trip.get("lat") is not None else None
+
+
+def _eve(now: datetime, until: datetime, fishing: list[dict]) -> list[dict]:
+    """출조 전날 저녁에 물때·날씨·준비물을 모아 알린다"""
+    found = {}
+    for trip in fishing:
+        at = datetime.combine(trip["date"] - timedelta(days=1), FISHING)
+        if now < at <= until:
+            body = f"내일 {dates.spoken_time(trip['time'])} {trip['name']}야. 물때와 준비물을 확인해 봐."
+            found[trip["date"]] = {"id": f"fishing:{trip['date']}", "at": at, "kind": "fishing", "title": "내일 출조", "body": body}
+    return list(found.values())
 
 
 async def _fishing() -> list[dict]:
@@ -18,7 +38,15 @@ async def _fishing() -> list[dict]:
     except SkillError:
         return []
     return [
-        {"name": f"{t['place'] or t['name']} 출조", "date": date.fromisoformat(t["date"]), "time": t["time"], "memo": "", "repeat": ""}
+        {
+            "name": f"{t['place'] or t['name']} 출조",
+            "date": date.fromisoformat(t["date"]),
+            "time": t["time"],
+            "memo": "",
+            "repeat": "",
+            "place": t["place"],
+            "spot": _spot(t),
+        }
         for t in found
     ]
 
@@ -81,6 +109,13 @@ async def planned() -> list[dict]:
     """앞으로 두 주 동안 울릴 것. 시각은 이 맥의 시각(한국)"""
     now = store.now()
     until = now + timedelta(days=DAYS)
-    found = sorted([*_events(now, until, await _fishing()), *_reminders(now, until), *_daily(now, until)], key=lambda a: a["at"])
+    fishing = await _fishing()
+    events = [*schedule.between(now.date(), until.date())[0], *fishing]
+    going = await leave.alarms(events, now, until)
+    found = [*_events(now, until, fishing), *_reminders(now, until), *_daily(now, until), *_eve(now, until, fishing), *going]
+    found.sort(key=lambda a: a["at"])
     hidden = store.settings()["private_push"]
-    return [{**a, "at": a["at"].isoformat(timespec="minutes"), "body": "앱에서 확인해 줘." if hidden else a["body"]} for a in found[:LIMIT]]
+    return [
+        {**a, "at": a["at"].isoformat(timespec="minutes"), "body": "앱에서 확인해 줘." if hidden else a["body"], "read": a["kind"] in READ}
+        for a in found[:LIMIT]
+    ]

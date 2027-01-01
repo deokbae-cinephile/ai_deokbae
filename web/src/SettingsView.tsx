@@ -76,7 +76,25 @@ export function SettingsView({ onChange }: { onChange: (s: api.Settings) => void
           onChange={(wake) => void put({ wake })}
         />
       </Part>
+      <Part title="측면 버튼">
+        <p>
+          휴대폰 설정에서 &quot;디지털 어시스턴트 앱&quot;을 찾아 AI Deokbae로 바꾸면, 측면 버튼을 길게 눌러 바로 말할
+          수 있어.
+        </p>
+        <Switch
+          label="잠금 화면에서도 듣기"
+          note="켜 두면 휴대폰을 주운 사람도 일정을 물을 수 있어. 끄면 잠금을 푼 뒤에 들어."
+          on={s.locked}
+          onChange={(locked) => void put({ locked })}
+        />
+      </Part>
       <Part title="알림">
+        <Switch
+          label="나가기 전에 알리기"
+          note="장소를 적은 일정만. 걸리는 시간은 거리로 어림해."
+          on={s.leave}
+          onChange={(leave) => void put({ leave })}
+        />
         <Field label="아침 브리핑">
           {(id) => (
             <input

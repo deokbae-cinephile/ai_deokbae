@@ -194,6 +194,7 @@ async def test_다음_출조를_반말로_알려_준다(monkeypatch):
         "when": "12월 30일 수요일",
         "lat": None,
         "lon": None,
+        "gear": ["릴"],
     }
 
     async def upcoming():
@@ -202,4 +203,4 @@ async def test_다음_출조를_반말로_알려_준다(monkeypatch):
     monkeypatch.setattr(trips, "upcoming", upcoming)
     monkeypatch.setattr(trips, "ready", lambda: True)
     answer = await run("find_trips", {})
-    assert "가상항, 주꾸미 선상이야." in answer.say
+    assert "가상항, 주꾸미 선상이야. 아직 안 챙긴 장비가 1개 있어." in answer.say

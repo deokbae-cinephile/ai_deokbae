@@ -32,6 +32,23 @@ async def _login(client: httpx.AsyncClient) -> str:
     return str(body["access_token"])
 
 
+async def _gear(client: httpx.AsyncClient, token: str, rows: list[dict]) -> None:
+    """아직 챙기지 않은 장비의 이름을 붙인다"""
+    left = {r["id"]: [g for g in r.get("gear_ids") or [] if g not in (r.get("packed_gear_ids") or [])] for r in rows}
+    ids = sorted({g for found in left.values() for g in found})
+    names = {}
+    if ids:
+        response = await client.get(
+            f"{os.environ['NGMG_URL']}/rest/v1/angler_gear",
+            headers={"apikey": os.environ["NGMG_KEY"], "Authorization": f"Bearer {token}"},
+            params={"select": "id,name", "id": f"in.({','.join(ids)})"},
+        )
+        response.raise_for_status()
+        names = {g["id"]: g["name"] for g in response.json()}
+    for r in rows:
+        r["gear_left"] = [names[g] for g in left[r["id"]] if g in names]
+
+
 async def upcoming(days: int = 60) -> tuple[list[dict], str]:
     """오늘부터의 출조 일정과 받은 시각. 받지 못하면 마지막으로 받은 것"""
     if not ready():
@@ -49,14 +66,16 @@ async def upcoming(days: int = 60) -> tuple[list[dict], str]:
                     f"{os.environ['NGMG_URL']}/rest/v1/events",
                     headers={"apikey": os.environ["NGMG_KEY"], "Authorization": f"Bearer {token}"},
                     params={
-                        "select": "id,date,end_date,start_time,end_time,title,memo,place:places(name,latitude,longitude)",
+                        "select": "id,date,end_date,start_time,end_time,title,memo,gear_ids,packed_gear_ids,place:places(name,latitude,longitude)",
                         "date": f"gte.{today - timedelta(days=7)}",
                         "order": "date",
                         "limit": "50",
                     },
                 )
                 response.raise_for_status()
-                store.cache("trips", response.json())
+                rows = response.json()
+                await _gear(client, token, rows)
+                store.cache("trips", rows)
                 saved = store.cached("trips")
         except (httpx.HTTPError, ValueError, KeyError) as e:
             if not saved:
@@ -74,6 +93,8 @@ async def upcoming(days: int = 60) -> tuple[list[dict], str]:
                 "date": start.isoformat(),
                 "time": (r.get("start_time") or "")[:5],
                 "place": place.get("name") or "",
+                "gear": r.get("gear_left") or [],
+                "memo": r.get("memo") or "",
                 "lat": place.get("latitude"),
                 "lon": place.get("longitude"),
                 "when": dates.spoken(start, today),
@@ -94,6 +115,10 @@ async def find_trips() -> Answer:
     where = f" {first['place']}" if first["place"] else ""
     say = f"다음 출조는 {first['when']} {dates.spoken_time(first['time'])}{where}, {josa(first['name'], '이야', '야')}."
     cards = [{"kind": "trips", "title": "출조 일정", "items": trips[:10], "at": at}]
+    if mul := dates.tide(date.fromisoformat(first["date"]), first["lat"], first["lon"]):
+        say += f" 물때는 {josa(mul, '이야', '야')}."
+    if first["gear"]:
+        say += f" 아직 안 챙긴 장비가 {len(first['gear'])}개 있어."
     on = date.fromisoformat(first["date"])
     if first["lat"] is not None and 0 <= (on - today).days <= 9:
         try:

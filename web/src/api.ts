@@ -146,6 +146,8 @@ const Settings = z.object({
   private_push: z.boolean(),
   place: z.string(),
   wake: z.boolean(),
+  leave: z.boolean(),
+  locked: z.boolean(),
   navi: z.string(),
   model: z.string(),
 })
@@ -159,7 +161,7 @@ export const models = async () =>
 export const briefing = async (name: string) =>
   z
     .object({ title: z.string(), text: z.string(), cards: z.array(Card) })
-    .parse(await (await call(`/api/briefing/${name === 'evening' ? 'evening' : 'briefing'}`)).json())
+    .parse(await (await call(`/api/briefing/${encodeURIComponent(name)}`)).json())
 
 export const addTodo = async (words: string, due: string) => void (await call('/api/todos', post({ text: words, due })))
 export const postpone = async (line: string, to: string) =>

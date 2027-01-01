@@ -3,6 +3,7 @@ package io.github.deokbae
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.KeyguardManager
 import android.appwidget.AppWidgetManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
@@ -74,11 +75,31 @@ class MainActivity : Activity() {
     private fun take(intent: Intent) {
         todo = when (intent.action) {
             LISTEN -> "listen"
+            Intent.ACTION_ASSIST -> if (overLock()) "listen-locked" else "listen"
             READ -> "read-" + (intent.getStringExtra("kind") ?: "briefing")
             TODAY -> "today"
             else -> ""
         }
         if (intent.action == Intent.ACTION_SEND) receive(intent)
+    }
+
+    /** 잠금 화면 위에서 듣는다. 설정에서 껐으면 먼저 잠금을 풀게 한다 */
+    private fun overLock(): Boolean {
+        val lock = getSystemService(KeyguardManager::class.java)
+        if (!lock.isKeyguardLocked) return false
+        setTurnScreenOn(true)
+        if (!Alarms.listensWhenLocked(this)) {
+            lock.requestDismissKeyguard(this, null)
+            return false
+        }
+        setShowWhenLocked(true)
+        return true
+    }
+
+    override fun onWindowFocusChanged(focused: Boolean) {
+        super.onWindowFocusChanged(focused)
+        // 잠금을 풀었으면 가려 둔 지난 대화와 다른 화면을 다시 보인다
+        if (focused && loaded && !getSystemService(KeyguardManager::class.java).isKeyguardLocked) send("deokbae-do", "'unlocked'")
     }
 
     private fun receive(intent: Intent) {
@@ -122,6 +143,9 @@ class MainActivity : Activity() {
 
     override fun onStop() {
         super.onStop()
+        // 다음에는 잠금 화면 위로 올라오지 않게 되돌린다
+        setShowWhenLocked(false)
+        setTurnScreenOn(false)
         // 대화로 바뀐 일정이 위젯과 알림에도 바로 들어가게 한다
         val app = applicationContext
         thread {

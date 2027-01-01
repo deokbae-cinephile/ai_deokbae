@@ -19,6 +19,8 @@ const SETTINGS = {
   private_push: false,
   place: '가상구',
   wake: false,
+  leave: true,
+  locked: true,
   navi: '네이버 지도',
   model: '',
 }
@@ -302,4 +304,17 @@ test('지난 대화를 찾아 지운다', async () => {
   await userEvent.type(await screen.findByLabelText('찾을 말'), '치과{Enter}')
   await userEvent.click(await screen.findByRole('button', { name: '01-01 나: 치과 언제야 지우기' }))
   expect(await screen.findByText('0개 찾았어')).toBeVisible()
+})
+
+test('잠금 화면에서 열면 지난 대화와 다른 화면을 가리고, 풀면 보인다', async () => {
+  heard.mockReturnValue(new Promise(() => {}))
+  answers['/api/messages'] = () => json([{ id: 1, role: 'assistant', text: '어제 한 이야기', cards: [] }])
+  window.location.hash = '#listen-locked'
+  render(<App />)
+  expect(await screen.findByText('듣고 있어')).toBeVisible()
+  expect(screen.queryByText('어제 한 이야기')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '기록' })).not.toBeInTheDocument()
+  window.dispatchEvent(new CustomEvent('deokbae-do', { detail: 'unlocked' }))
+  expect(await screen.findByText('어제 한 이야기')).toBeVisible()
+  expect(screen.getByRole('button', { name: '기록' })).toBeVisible()
 })

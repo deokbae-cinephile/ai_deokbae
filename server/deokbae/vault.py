@@ -101,6 +101,20 @@ def add_row(path: Path, title: str, names: list[str], values: list[object], star
         lines = read(path) or list(start)
         row = "| " + " | ".join(cell(v) for v in values) + " |"
         if span := _span(lines, title):
+            kept = _cells(lines[span[0]])
+            # 예전에 만든 표에 없는 칸은 끝에 더하고, 값은 표의 칸 차례에 맞춘다
+            added = [n for n in names if n not in kept]
+            if added and set(names) & set(kept):
+                for i in range(*span):
+                    lines[i] = lines[i].rstrip().rstrip("|").rstrip() + (
+                        "|" + "---|" * len(added)
+                        if i == span[0] + 1
+                        else " | " + " | ".join(added if i == span[0] else [""] * len(added)) + " |"
+                    )
+                kept += added
+            given = dict(zip(names, values, strict=False))
+            if set(names) <= set(kept):
+                row = "| " + " | ".join(cell(given.get(n, "")) for n in kept) + " |"
             lines.insert(span[1], row)
         else:
             new = ["| " + " | ".join(names) + " |", "|" + "---|" * len(names), row]

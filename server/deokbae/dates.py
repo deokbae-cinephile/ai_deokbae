@@ -55,6 +55,19 @@ def repeated(first: date, repeat: str, start: date, end: date) -> Iterator[date]
         day += timedelta(days=7 if repeat == "매주" else 1)
 
 
+def tide(day: date, lat: float | None, lon: float | None) -> str:
+    """물때. 음력 날짜로 센다: 서해는 7물때식, 남해·제주는 8물때식. 동해는 물때를 거의 타지 않아 비운다"""
+    if lat is None or lon is None or (lon > 129.2 and lat > 35.3):
+        return ""
+    lunar = KoreanLunarCalendar()
+    lunar.setSolarDate(day.year, day.month, day.day)
+    south = lat < 35.0
+    n = (lunar.lunarDay + (6 if south else 5)) % 15 + 1
+    if south:
+        return {15: "조금"}.get(n, f"{n}물")
+    return {14: "조금", 15: "무시"}.get(n, f"{n}물")
+
+
 def spoken(day: date, today: date) -> str:
     """'내일', '1월 8일 금요일'처럼 읽기 좋은 날짜"""
     near = {0: "오늘", 1: "내일", 2: "모레"}.get((day - today).days)

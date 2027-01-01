@@ -32,6 +32,11 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- 디지털 어시스턴트 앱으로 고르면 측면 버튼을 길게 눌러 바로 말한다 -->
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
             <!-- 다른 앱에서 글·링크·사진을 공유받아 메모로 저장한다 -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />

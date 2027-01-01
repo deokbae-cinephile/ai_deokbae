@@ -98,3 +98,42 @@ async def evening() -> dict:
     if missing:
         parts.append(f"{josa(', '.join(missing), '은', '는')} 받지 못해 뺐어.")
     return {"title": "저녁 정리", "text": " ".join(parts), "cards": cards}
+
+
+WINDY, HIGH = 10, 1.5  # 배가 뜨지 못할 수 있어 다시 확인하라고 할 바람(초속 m)과 파도(m)
+
+
+async def fishing() -> dict:
+    """내일 출조: 시각과 곳 → 물때 → 날씨·바람·파도 → 안 챙긴 장비"""
+    today = store.now().date()
+    tomorrow = today + timedelta(days=1)
+    going, gone = await _trips(tomorrow)
+    if not going:
+        return {"title": "내일 출조", "text": "출조 일정을 받지 못했어." if gone else "내일은 출조가 없어.", "cards": []}
+    parts, cards = [], [{"kind": "trips", "title": "내일 출조", "items": going, "at": store.stamp()}]
+    for trip in going:
+        parts.append(f"내일 {dates.spoken_time(trip['time'])} {trip['place'] or trip['name']} 출조야.".replace("  ", " "))
+        if mul := dates.tide(tomorrow, trip["lat"], trip["lon"]):
+            parts.append(f"물때는 {josa(mul, '이야', '야')}.")
+        if trip["lat"] is not None:
+            # 포인트의 정확한 좌표를 밖으로 보내지 않게 약 1km로 줄인다
+            lat, lon = round(trip["lat"], 2), round(trip["lon"], 2)
+            try:
+                data, at = await weather.forecast(lat, lon)
+                sky = weather.summary(data, tomorrow)
+            except SkillError:
+                sky, at = None, ""
+            wave = await weather.waves(lat, lon, tomorrow)
+            if sky:
+                parts.append(f"{sky['sky']}, {sky['low']}도에서 {sky['high']}도고 바람은 초속 {sky['wind']}미터까지 불어.")
+                cards.append(weather.card(sky, trip["place"] or "출조지", at))
+            if wave is not None:
+                parts.append(f"파도는 {wave:.1f}미터까지 일어.")
+            if (sky and sky["wind"] >= WINDY) or (wave or 0) >= HIGH:
+                parts.append("배가 뜨는지 한 번 더 확인해 봐.")
+        if trip["gear"]:
+            parts.append(f"아직 안 챙긴 것은 {josa(', '.join(trip['gear'][:8]), '이야', '야')}.")
+            cards.append({"kind": "gear", "title": "안 챙긴 장비", "items": [{"name": g} for g in trip["gear"]]})
+        if trip["memo"]:
+            parts.append(f"적어 둔 것: {trip['memo'][:100]}.")
+    return {"title": "내일 출조", "text": " ".join(parts), "cards": cards}
