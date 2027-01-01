@@ -1,8 +1,8 @@
-"""주변 찾기와 길찾기. .env에 카카오 REST 키가 있으면 가게를 직접 찾고 차로 걸리는 시간을 재며, 없으면 카카오맵을 열어 준다.
-밖으로 나가는 것은 찾는 말과, 사용자가 허락한 지금 위치(약 100m로 줄임)뿐이다"""
+"""주변 찾기와 길찾기. 장소는 네이버에서 찾고, 길 안내는 휴대폰의 네이버 지도·티맵·카카오맵을 목적지를 넣은 채로 연다.
+밖으로 나가는 것은 찾는 말뿐이다. 지금 위치는 거리 계산에만 쓰고 보내지 않는다"""
 
+import html
 import math
-import os
 import re
 from contextvars import ContextVar
 from urllib.parse import quote
@@ -10,26 +10,16 @@ from urllib.parse import quote
 import httpx
 
 from .. import store
-from . import trips, weather
+from . import memory, trips, weather, web
 from .registry import Answer, SkillError, josa, skill
 
-# 이번 물음과 함께 온 휴대폰의 위치. 저장하지 않는다
+# 이번 물음과 함께 온 휴대폰의 위치. 대화 기록에 남기지 않는다
 position: ContextVar[tuple[float, float] | None] = ContextVar("position", default=None)
-WAYS = {"차": "car", "대중교통": "traffic", "걷기": "walk", "자전거": "bicycle"}
-
-
-def _key() -> str:
-    return os.getenv("KAKAO_REST_KEY") or ""
-
-
-async def _kakao(url: str, params: dict) -> dict:
-    try:
-        async with httpx.AsyncClient(timeout=8) as client:
-            response = await client.get(url, params=params, headers={"Authorization": f"KakaoAK {_key()}"})
-            response.raise_for_status()
-            return response.json()
-    except (httpx.HTTPError, ValueError) as e:
-        raise SkillError("지금은 장소를 찾을 수 없어.") from e
+WAYS = ("차", "대중교통", "걷기", "자전거")
+APPS = ("네이버 지도", "티맵", "카카오맵")
+APP_ID = "io.github.deokbae"
+# 네이버 장소 분류 가운데 먹는 곳
+_FOOD = re.compile(r"음식점|한식|중식|일식|양식|분식|아시아|육류|해물|생선|뷔페|국수|치킨|피자|카페|술집")
 
 
 def distance(a: tuple[float, float], b: tuple[float, float]) -> int:
@@ -43,128 +33,146 @@ def far(meters: int) -> str:
     return f"{meters}m" if meters < 1000 else f"{meters / 1000:.1f}km"
 
 
-async def _find(name: str, near: tuple[float, float] | None = None, count: int = 1, **more: str) -> list[dict]:
-    """카카오에서 이름으로 찾는다"""
-    params: dict = {"query": name, "size": count, **more}
-    if near:
-        params |= {"y": near[0], "x": near[1]}
-    found = await _kakao("https://dapi.kakao.com/v2/local/search/keyword.json", params)
-    return [
-        {
-            "name": p["place_name"],
-            "address": p.get("road_address_name") or p.get("address_name", ""),
-            "phone": p.get("phone", ""),
-            "group": p.get("category_name", "").split(" > ")[-1],
-            "url": p.get("place_url", "").replace("http://", "https://"),
-            "lat": float(p["y"]),
-            "lon": float(p["x"]),
-        }
-        for p in found.get("documents", [])
-    ]
+def _search_link(query: str) -> str:
+    return f"https://map.naver.com/p/search/{quote(query)}"
+
+
+async def _find(query: str, count: int = 5) -> list[dict]:
+    try:
+        items = await web.naver("local", web.clean(query), count)
+    except (httpx.HTTPError, ValueError) as e:
+        raise SkillError("지금은 장소를 찾을 수 없어.") from e
+    found = []
+    for i in items:
+        name = html.unescape(re.sub(r"<[^>]+>", "", i.get("title", "")))
+        address = i.get("roadAddress") or i.get("address", "")
+        try:
+            # 네이버는 좌표를 천만 배 한 정수로 준다
+            lat, lon = int(i["mapy"]) / 1e7, int(i["mapx"]) / 1e7
+        except KeyError, ValueError:
+            continue
+        kinds = i.get("category", "")
+        group = kinds.split(">")[-1].strip()
+        found.append(
+            {
+                "name": name,
+                "address": address,
+                "group": group,
+                "url": _search_link(f"{name} {address}"),
+                "lat": lat,
+                "lon": lon,
+                "food": bool(_FOOD.match(kinds)),
+            }
+        )
+    return found
 
 
 async def _where(place: str) -> dict:
-    """장소 이름 → 좌표. 출조 장소, 카카오, 시·군 이름 순으로 찾는다"""
+    """장소 이름 → 좌표. 출조 장소, 네이버, 시·군 이름 순으로 찾는다"""
     try:
         for t in (await trips.upcoming())[0]:
             if place.replace(" ", "") in t["place"].replace(" ", "") and t["lat"] is not None:
                 return {"name": t["place"], "lat": t["lat"], "lon": t["lon"]}
     except SkillError:
         pass
-    if _key():
-        if found := await _find(place):
-            return found[0]
-        raise SkillError(f"{josa(place, '을', '를')} 찾지 못했어.")
+    if web.has_naver() and (found := await _find(place, 1)):
+        return found[0]
     spot = await weather.locate(place)
     return {"name": spot["place"], "lat": spot["lat"], "lon": spot["lon"]}
 
 
 @skill(
-    "주변의 맛집·카페·약국·주유소 같은 가게를 찾는다. '근처 맛집', '여수 횟집 추천'에 쓴다",
+    "맛집·카페·약국·주유소·화장실 같은 곳을 찾는다. '근처 맛집', '여수 횟집 추천', '가까운 화장실'에 쓴다. 사용자가 좋아하는 음식을 알고 있고 음식을 정하지 않았으면 그 음식으로 찾는다",
     ("what",),
-    what="찾는 것(예: 맛집, 횟집, 카페, 약국)",
+    what="찾는 것(예: 국밥, 횟집, 카페, 약국, 화장실)",
     place="사용자가 말한 지역이나 장소(근처·여기면 비움)",
 )
 async def find_nearby(what: str, place: str = "") -> Answer:
-    here = position.get()
-    if place:
-        spot = await _where(place) if _key() else None
-        center = (spot["lat"], spot["lon"]) if spot else None
-        label = f"{place} 근처"
-    elif here:
-        center, label = here, "지금 있는 곳 근처"
-    else:
-        return Answer(say="어디 근처에서 찾을지 동네 이름을 말해 줘.")
-    map_ = f"https://map.kakao.com/link/search/{quote(f'{place} {what}'.strip())}"
-    if not _key():
+    if "화장실" in what:
+        what = "공중화장실"
+    avoid = memory.avoids()
+    if hit := next((a for a in avoid if a in what), None):
+        return Answer(say=f"{josa(hit, '은', '는')} 피한다고 기억하고 있어. 다른 것으로 찾아 줄까?")
+    if not place:
+        # 네이버 검색은 위치를 받지 않으므로, 지금 위치를 아는 지도 앱에서 바로 찾게 한다
+        link = f"nmap://search?query={quote(what)}&appname={APP_ID}"
         return Answer(
-            say=f"{label} {josa(what, '은', '는')} 카카오맵에서 볼 수 있게 열어 줄게.",
-            cards=[{"kind": "map", "title": f"{label} {what}", "url": map_}],
+            say=f"지금 있는 곳 근처 {what}, 지도에서 보여 줄게.",
+            cards=[
+                {
+                    "kind": "map",
+                    "title": f"근처 {what}",
+                    "url": _search_link(what),
+                    "open": link,
+                    "links": [{"name": "네이버 지도", "url": link}],
+                }
+            ],
         )
-    kind = {"맛집": "FD6", "음식점": "FD6", "카페": "CE7"}.get(what)
-    more = {"radius": "2000", **({"category_group_code": kind} if kind else {})}
-    found = await _find(what, center, 10, **more)
-    for p in found:
-        p["meters"] = distance(center, (p["lat"], p["lon"])) if center else 0
-        p["far"] = far(p["meters"])
+    query = f"{place} {what}"
+    found, liked = await _find(query), ""
+    if what.replace(" ", "") in ("맛집", "음식점", "식당", "밥집"):
+        # 음식을 정하지 않았으면 좋아하는 음식부터 찾는다 (낚시처럼 음식이 아닌 것은 결과에 음식점이 없어 빠진다)
+        for like in memory.likes()[:3]:
+            if mine := [p for p in await _find(f"{place} {like}", 3) if p["food"]]:
+                found, liked = mine + [p for p in found if p["name"] not in {m["name"] for m in mine}], like
+                break
+    found = [p for p in found if not any(a in p["name"] + p["group"] for a in avoid)]
+    more = {"kind": "map", "title": f"{query} 더 보기", "url": _search_link(query)}
     if not found:
-        return Answer(
-            say=f"{label}에서 {josa(what, '을', '를')} 찾지 못했어.", cards=[{"kind": "map", "title": f"{what} 찾기", "url": map_}]
-        )
-    names = ", ".join(f"{p['name']} {p['far']}" for p in found[:3])
+        return Answer(say=f"{place}에서 {josa(what, '을', '를')} 찾지 못했어. 지도에서 더 찾아볼 수 있어.", cards=[more])
+    if here := position.get():
+        for p in found:
+            p["far"] = far(distance(here, (p["lat"], p["lon"])))
+    names = ", ".join(p["name"] for p in found[:3])
+    # 평점은 네이버가 주지 않아 지도에서 확인한다
+    said = f"{josa(liked, '을', '를')} 좋아하니까 그쪽부터 골랐어." if liked else f"{place} {josa(what, '은', '는')}"
     return Answer(
-        say=f"{label}에 {len(found)}곳이 있어. {names} 순이야.",
-        cards=[{"kind": "places", "title": f"{label} {what}", "items": found, "url": map_}],
+        say=f"{said} {names} 있어.",
+        cards=[{"kind": "places", "title": query, "items": found[:5], "url": more["url"]}],
     )
 
 
+def _app_links(goal: dict, by: str) -> dict[str, str]:
+    name, lat, lon = quote(goal["name"]), goal["lat"], goal["lon"]
+    to = f"dlat={lat}&dlng={lon}&dname={name}&appname={APP_ID}"
+    way = {"차": f"navigation?{to}", "대중교통": f"route/public?{to}", "걷기": f"route/walk?{to}", "자전거": f"route/bicycle?{to}"}[by]
+    kakao = {"차": "CAR", "대중교통": "PUBLICTRANSIT", "걷기": "FOOT", "자전거": "BICYCLE"}[by]
+    links = {"네이버 지도": f"nmap://{way}", "카카오맵": f"kakaomap://route?ep={lat},{lon}&by={kakao}"}
+    if by == "차":
+        links["티맵"] = f"tmap://route?goalname={name}&goalx={lon}&goaly={lat}"
+    return links
+
+
 @skill(
-    "가는 길을 찾아 지도를 연다. '~ 어떻게 가', '~까지 얼마나 걸려'에 쓴다",
+    "가는 길을 안내할 지도나 내비를 연다. '~ 어떻게 가', '~까지 길 안내해 줘', '티맵으로 ~ 가자'에 쓴다",
     ("to",),
     to="가려는 곳",
-    start="출발하는 곳(지금 있는 곳이면 비움)",
     by=f"{'·'.join(WAYS)} 중 하나(말하지 않았으면 차)",
+    app=f"{'·'.join(APPS)} 중 하나(말하지 않았으면 비움)",
 )
-async def find_way(to: str, start: str = "", by: str = "차") -> Answer:
-    mode = by if by in WAYS else "차"
+async def find_way(to: str, by: str = "차", app: str = "") -> Answer:
+    by = by if by in WAYS else "차"
+    wanted = next((a for a in APPS if app and app.replace(" ", "")[:3] == a.replace(" ", "")[:3]), "") or store.settings()["navi"]
     try:
         goal = await _where(to)
-        origin = await _where(start) if start else None
     except SkillError:
-        # 위치를 몰라도 지도에서 이어서 찾을 수 있게 한다
-        url = f"https://map.kakao.com/link/search/{quote(to)}"
-        return Answer(say=f"{josa(to, '을', '를')} 지도에서 찾아 줄게.", cards=[{"kind": "map", "title": to, "url": url}])
+        return Answer(say=f"{josa(to, '을', '를')} 지도에서 찾아 줄게.", cards=[{"kind": "map", "title": to, "url": _search_link(to)}])
+    links = _app_links(goal, by)
+    app = wanted if wanted in links else "네이버 지도"
     here = position.get()
-    begin = (origin["name"], origin["lat"], origin["lon"]) if origin else ("내 위치", *here) if here else None
-
-    def point(name: str, lat: float, lon: float) -> str:
-        return f"{quote(re.sub(r'[,/]', ' ', name))},{lat},{lon}"
-
-    end = point(goal["name"], goal["lat"], goal["lon"])
-    url = f"https://map.kakao.com/link/by/{WAYS[mode]}/{point(*begin)}/{end}" if begin else f"https://map.kakao.com/link/to/{end}"
-    card = {
-        "kind": "map",
-        "title": f"{goal['name']}까지 {'대중교통으로' if mode == '대중교통' else {'차': '차로', '걷기': '걸어서', '자전거': '자전거로'}[mode]}",
-        "url": url,
-    }
-    if begin and not origin:
-        # 지금 위치의 좌표는 이번에만 쓰고 대화 기록에는 남기지 않는다
-        card["kept_url"] = f"https://map.kakao.com/link/to/{end}"
-    if not begin:
-        return Answer(say=f"{goal['name']} 가는 길을 지도에 열어 줄게.", cards=[card])
-    straight = distance((begin[1], begin[2]), (goal["lat"], goal["lon"]))
-    say = f"{goal['name']}까지 직선으로 {far(straight)}야. 자세한 길은 지도에서 볼 수 있어."
-    if mode == "차" and _key():
-        try:
-            route = await _kakao(
-                "https://apis-navi.kakaomobility.com/v1/directions",
-                {"origin": f"{begin[2]},{begin[1]}", "destination": f"{goal['lon']},{goal['lat']}", "summary": "true"},
-            )
-            total = route["routes"][0]["summary"]
-            minutes = round(total["duration"] / 60)
-            long = f"{minutes // 60}시간 {minutes % 60}분" if minutes >= 60 else f"{minutes}분"
-            say = f"{goal['name']}까지 차로 {long}쯤 걸려. 거리는 {far(total['distance'])}야."
-            card |= {"detail": f"{long} · {far(total['distance'])}", "at": store.stamp()}
-        except SkillError, KeyError, IndexError, TypeError:
-            pass
-    return Answer(say=say, cards=[card])
+    straight = f"직선으로 {far(distance(here, (goal['lat'], goal['lon'])))}야. " if here else ""
+    return Answer(
+        say=f"{josa(goal['name'], '은', '는')} {straight}{josa(app, '으로', '로')} 안내할게."
+        if straight
+        else f"{goal['name']}, {josa(app, '으로', '로')} 안내할게.",
+        cards=[
+            {
+                "kind": "map",
+                "title": f"{goal['name']} 가는 길",
+                "detail": goal.get("address", ""),
+                "url": _search_link(f"{goal['name']} {goal.get('address', '')}".strip()),
+                "open": links[app],
+                "links": [{"name": n, "url": u} for n, u in links.items()],
+            }
+        ],
+    )

@@ -129,12 +129,22 @@ def card(w: dict, place: str, at: str) -> dict:
     return {"kind": "weather", "title": f"{place} 날씨", **w, "at": at}
 
 
-async def home(on: date) -> tuple[dict, str] | None:
-    """설정한 기본 지역의 날씨. 지역을 정하지 않았으면 None"""
+def spot() -> dict | None:
+    """날씨를 볼 곳: 앱을 쓸 때의 마지막 위치. 기본 지역에서 멀지 않거나 위치를 모르면 기본 지역"""
     s = store.settings()
-    if s["lat"] is None or s["lon"] is None:
+    base = {"place": s["place"], "lat": s["lat"], "lon": s["lon"]} if s["lat"] is not None else None
+    here = s["here"]
+    if here and (not base or abs(here[0] - base["lat"]) > 0.15 or abs(here[1] - base["lon"]) > 0.15):
+        return {"place": "지금 있는 곳", "lat": here[0], "lon": here[1]}
+    return base
+
+
+async def home(on: date) -> tuple[dict, str] | None:
+    """지금 있는 곳(없으면 기본 지역)의 날씨. 둘 다 모르면 None"""
+    where = spot()
+    if not where:
         return None
-    data, at = await forecast(s["lat"], s["lon"])
+    data, at = await forecast(where["lat"], where["lon"])
     found = summary(data, on)
     return (found, at) if found else None
 
@@ -145,11 +155,11 @@ async def get_weather(date: str = "", place: str = "") -> Answer:
     on = day(date) if date else today
     if not 0 <= (on - today).days <= 9:
         raise SkillError("날씨는 오늘부터 열흘까지만 볼 수 있어.")
-    s = store.settings()
-    if place and place not in (s["place"] or ""):
+    base = spot()
+    if place and (not base or place not in (base["place"] or "")):
         where = await locate(place)
-    elif s["lat"] is not None:
-        where = {"place": s["place"], "lat": s["lat"], "lon": s["lon"]}
+    elif base:
+        where = base
     else:
         raise SkillError("어느 지역인지 말해 줘. 설정에서 기본 지역을 정해 둘 수도 있어.")
     data, at = await forecast(where["lat"], where["lon"])

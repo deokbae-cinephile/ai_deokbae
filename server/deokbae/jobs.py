@@ -19,6 +19,17 @@ LATE = timedelta(hours=36)
 MISSED = timedelta(minutes=10)
 
 
+def aheads(event: dict) -> tuple[int, ...]:
+    """며칠 전에 알릴지. 날마다 되풀이하는 일은 며칠 전부터 알리면 끝없이 울리므로 당일만 알린다"""
+    return (0,) if event["repeat"] in ("매일", "평일") else AHEAD[1:] if event["repeat"] == "매주" else AHEAD
+
+
+def phone_keeps_time() -> bool:
+    """휴대폰 앱이 알림을 미리 받아 두었는지. 그러면 맥은 같은 것을 보내지 않는다"""
+    seen = store.settings()["phone_seen"]
+    return bool(seen) and store.now() - datetime.fromisoformat(seen) < timedelta(days=7)
+
+
 def was_sent(key: str) -> bool:
     with store.db() as con:
         return con.execute("select 1 from sent where key = ?", (key,)).fetchone() is not None
@@ -44,10 +55,8 @@ async def schedule_alerts(now: datetime) -> None:
     today = now.date()
     # 지난 이틀 것도 본다: 꺼져 있던 동안 지나간 알림
     events, _ = schedule.between(today - timedelta(days=2), today + timedelta(days=max(AHEAD)))
-    # 날마다 되풀이하는 일은 며칠 전부터 알리면 끝없이 울리므로 당일만 알린다
     for event in events:
-        aheads = (0,) if event["repeat"] in ("매일", "평일") else AHEAD[1:] if event["repeat"] == "매주" else AHEAD
-        due = [(n, at) for n in aheads if (at := datetime.combine(event["date"] - timedelta(days=n), AT)) <= now <= at + LATE]
+        due = [(n, at) for n in aheads(event) if (at := datetime.combine(event["date"] - timedelta(days=n), AT)) <= now <= at + LATE]
         if not due:
             continue
         # 전날 것을 놓치고 당일이 됐으면 겹쳐 울리지 않게 마지막 것만 보낸다
@@ -66,6 +75,9 @@ async def reminder_alerts(now: datetime) -> None:
         planned = datetime.fromisoformat(row["at"])
         if planned > now:
             break
+        if phone_keeps_time():
+            reminders.advance(row)
+            continue
         actions = [{"action": "snooze", "title": "10분 뒤 다시"}, {"action": "done", "title": "완료"}]
         sent = await push.send(
             _title(row["text"], planned, now),

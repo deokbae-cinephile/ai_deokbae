@@ -15,7 +15,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import __version__, backup, briefing, chat, config, jobs, llm, push, store, vault, voice, words
+from . import __version__, alarms, backup, briefing, chat, config, jobs, llm, push, store, vault, voice, words
 from .guard import SameSiteOnly
 from .skills import SkillError, docs, health, memory, money, reminders, schedule, todos, trips, weather
 from .skills.registry import clock, day
@@ -103,7 +103,7 @@ async def talk(ask: Ask):
 
 
 class Confirm(BaseModel):
-    action: Literal["event", "anniversary", "remove", "web"]
+    action: Literal["event", "anniversary", "remove"]
     args: dict[str, str]
     id: str = Field("", max_length=64)
 
@@ -158,7 +158,7 @@ async def today():
         fishing, _ = await trips.upcoming()
     except SkillError:
         fishing = []
-    place = store.settings()["place"]
+    place = (weather.spot() or {}).get("place", "")
     return {
         "events": [schedule.view(e, now) for e in events if (e["date"] - now).days <= 60 or e["yearly"]][:60],
         "bad_lines": bad,
@@ -167,6 +167,54 @@ async def today():
         "trips": fishing[:10],
         "weather": weather.card(sky[0], place, sky[1]) if sky else None,
     }
+
+
+@app.get("/api/alarms")
+async def get_alarms():
+    """휴대폰 앱이 받아 가서 미리 맞춰 둔다"""
+    store.save_settings({"phone_seen": store.stamp()})
+    return {"alarms": await alarms.planned()}
+
+
+class Here(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+
+
+@app.post("/api/here")
+def set_here(given: Here):
+    """앱을 쓸 때의 위치. 약 1km로 줄여 마지막 것만 둔다"""
+    store.save_settings({"here": [round(given.lat, 2), round(given.lon, 2)]})
+    return {"ok": True}
+
+
+class Read(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+
+
+@app.post("/api/read")
+async def read_aloud(given: Read):
+    async def lines():
+        async for event in chat.read_aloud(given.text):
+            yield json.dumps(event, ensure_ascii=False) + "\n"
+
+    return StreamingResponse(lines(), media_type="application/x-ndjson", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/records")
+def records(month: str = ""):
+    """기억, 이번 달 가계부, 최근 건강 기록"""
+    month = month if re.fullmatch(r"\d{4}-\d{2}", month) else store.stamp()[:7]
+    return {
+        "memory": [{**m, "name": m["topic"]} for m in reversed(memory.everything())],
+        "money": money.card(month, money.entries(month), f"{int(month[5:])}월 가계부"),
+        "health": health.card(health.entries(), "최근 건강 기록"),
+    }
+
+
+@app.get("/api/models")
+async def models():
+    return {"models": await llm.models(), "now": llm.model()}
 
 
 @app.get("/api/briefing/{name}")
@@ -331,6 +379,8 @@ class Settings(BaseModel):
     private_push: bool | None = None
     place: str | None = Field(None, max_length=40)
     wake: bool | None = None
+    navi: Literal["네이버 지도", "티맵", "카카오맵"] | None = None
+    model: str | None = Field(None, max_length=200)
 
 
 @app.get("/api/settings")
@@ -352,6 +402,8 @@ async def put_settings(given: Settings):
         values["tone"] = store.DEFAULTS["tone"]
     if "place" in values and values["place"].strip() != store.settings()["place"]:
         values |= await weather.locate(values["place"].strip()) if values["place"].strip() else {"place": "", "lat": None, "lon": None}
+    if values.get("model") and values["model"] not in await llm.models():
+        raise HTTPException(422, "LM Studio에 없는 모델이야.")
     store.save_settings(values)
     return get_settings()
 

@@ -27,7 +27,15 @@ const Item = z.looseObject({
   memo: text,
   amount: z.number().nullish(),
   place: text,
-  done: z.boolean().optional(),
+  // 할 일은 참·거짓, 알림은 0·1로 온다
+  done: z.union([z.boolean(), z.number()]).transform(Boolean).optional(),
+  far: text,
+  address: text,
+  left: text,
+  lunar: z.boolean().optional(),
+  repeat: text,
+  yearly: z.boolean().optional(),
+  id: z.number().nullish(),
 })
 export type Item = z.infer<typeof Item>
 const Card = z.looseObject({
@@ -37,9 +45,15 @@ const Card = z.looseObject({
   text,
   url: text,
   action: text,
+  open: text,
+  links: z.array(z.object({ name: z.string(), url: z.string() })).optional(),
   args: z.record(z.string(), z.string()).optional(),
   id: text,
+  line: text,
   removable: z.boolean().optional(),
+  postpone: text,
+  total: z.number().nullish(),
+  groups: z.array(z.object({ name: z.string(), amount: z.number() })).optional(),
   items: z.array(Item).optional(),
   sky: text,
   low: z.number().nullish(),
@@ -52,7 +66,10 @@ const Message = z.object({
   id: z.number(),
   role: z.enum(['user', 'assistant']),
   text: z.string(),
-  cards: z.array(Card),
+  created: z.string().optional(),
+  wrong: z.boolean().optional(),
+  // 읽지 못하는 카드가 있어도 대화는 보인다
+  cards: z.array(Card).catch([]),
 })
 export type Message = z.infer<typeof Message>
 
@@ -93,7 +110,67 @@ const post = (body: unknown, signal?: AbortSignal): RequestInit => ({
 
 export const ping = async () => void (await call('/api/status'))
 
-export const history = async () => z.array(Message).parse(await (await call('/api/messages')).json())
+export const history = async (find = '') =>
+  z.array(Message).parse(await (await call(`/api/messages${find && `?q=${encodeURIComponent(find)}`}`)).json())
+export const forget = async (id: number) => void (await call(`/api/messages/${id}`, { method: 'DELETE' }))
+/** 틀린 답을 모아 두었다가 고친 뒤 다시 시험한다 */
+export const wrong = async (id: number) => void (await call('/api/feedback', post({ message_id: id, kind: '답' })))
+
+/** 부른 것이 아니면 called가 false이고 들은 말은 돌아오지 않는다 */
+export async function wake(wav: Blob, signal: AbortSignal) {
+  const response = await call('/api/listen?wake=true', { method: 'POST', body: wav, signal })
+  return z.object({ called: z.boolean(), text: z.string() }).parse(await response.json())
+}
+
+const Today = z.object({
+  events: z.array(Item),
+  todos: z.array(Item),
+  reminders: z.array(Item),
+  trips: z.array(Item),
+  weather: Card.nullable(),
+  bad_lines: z.array(z.number()),
+})
+export type Today = z.infer<typeof Today>
+export const today = async () => Today.parse(await (await call('/api/today')).json())
+
+const Records = z.object({ memory: z.array(Item), money: Card, health: Card })
+export type Records = z.infer<typeof Records>
+export const records = async () => Records.parse(await (await call('/api/records')).json())
+
+const Settings = z.object({
+  tone: z.string(),
+  my_name: z.string(),
+  mute: z.boolean(),
+  briefing: z.string(),
+  evening: z.string(),
+  private_push: z.boolean(),
+  place: z.string(),
+  wake: z.boolean(),
+  navi: z.string(),
+  model: z.string(),
+})
+export type Settings = z.infer<typeof Settings>
+export const settings = async () => Settings.parse(await (await call('/api/settings')).json())
+export const save = async (values: Partial<Settings>) =>
+  Settings.parse(await (await call('/api/settings', { ...post(values), method: 'PUT' })).json())
+export const models = async () =>
+  z.object({ models: z.array(z.string()), now: z.string() }).parse(await (await call('/api/models')).json())
+
+export const briefing = async (name: string) =>
+  z
+    .object({ title: z.string(), text: z.string(), cards: z.array(Card) })
+    .parse(await (await call(`/api/briefing/${name === 'evening' ? 'evening' : 'briefing'}`)).json())
+
+export const addTodo = async (words: string, due: string) => void (await call('/api/todos', post({ text: words, due })))
+export const postpone = async (line: string, to: string) =>
+  void (await call('/api/todos/mark', post({ line, postpone: to })))
+export const addEvent = async (action: 'event' | 'anniversary', args: Record<string, string>) =>
+  void (await call('/api/schedule', post({ action, args })))
+export const dropReminder = async (id: number) => void (await call(`/api/reminders/${id}/remove`, { method: 'POST' }))
+export const here = async (lat: number, lon: number) => void (await call('/api/here', post({ lat, lon })))
+
+export type Note = { id: string; kind: 'memo' | 'todo'; text: string; url: string; images: string[] }
+export const share = async (note: Note) => void (await call('/api/share', post(note)))
 
 /** 녹음을 글로 바꾼다. 들린 말이 없으면 빈 글 */
 export async function listen(wav: Blob, signal: AbortSignal): Promise<string> {
@@ -112,13 +189,14 @@ export const remove = async (kind: string, line: string) => void (await call(`/a
 export const finish = async (line: string, done = true) => void (await call('/api/todos/mark', post({ line, done })))
 
 /** 답이 한 줄씩 오는 대로 내놓는다 */
-export async function* chat(
-  ask: string,
-  spoken: boolean,
-  card: string,
-  signal: AbortSignal,
-): AsyncGenerator<ChatEvent> {
-  const { body } = await call('/api/chat', post({ text: ask, spoken, card }, signal))
+type Ask = { text: string; spoken: boolean; card: string; image?: string; lat?: number; lon?: number }
+
+export const chat = (ask: Ask, signal: AbortSignal) => events('/api/chat', ask, signal)
+/** 글을 덕배 목소리로 읽는다 */
+export const read = (words: string, signal: AbortSignal) => events('/api/read', { text: words }, signal)
+
+async function* events(path: string, ask: unknown, signal: AbortSignal): AsyncGenerator<ChatEvent> {
+  const { body } = await call(path, post(ask, signal))
   if (!body) return
   const reader = body.pipeThrough(new TextDecoderStream()).getReader()
   let rest = ''
@@ -128,7 +206,10 @@ export async function* chat(
       if (done) return
       const lines = (rest + value).split('\n')
       rest = lines.pop() ?? ''
-      for (const line of lines) if (line) yield Event.parse(JSON.parse(line))
+      for (const line of lines) {
+        const event = Event.safeParse(line ? JSON.parse(line) : null)
+        if (event.success) yield event.data
+      }
     }
   } catch (e) {
     if (e instanceof TypeError) throw new OfflineError()

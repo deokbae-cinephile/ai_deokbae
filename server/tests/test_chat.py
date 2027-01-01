@@ -1,7 +1,7 @@
 import pytest
 
-from deokbae import chat, llm, store, vault
-from deokbae.skills import docs, memory, web
+from deokbae import chat, llm, skills, store, vault
+from deokbae.skills import docs, memory
 
 
 def note(path, text):
@@ -133,25 +133,17 @@ async def test_모델이_이상하게_답해도_대화는_끝난다(say, model):
 # --- 검색
 
 
-async def test_부탁하지_않았으면_검색하기_전에_묻는다(say, model, monkeypatch):
+async def test_물으면_묻지_않고_바로_찾아_답한다(say, model, monkeypatch):
     seen = []
 
     async def look_up(query):
         seen.append(query)
-        return chat.skills.Answer(data="[위키백과] 결과", cards=[{"kind": "web", "title": "검색", "items": []}])
+        return skills.Answer(data="찾은 내용", cards=[{"kind": "web", "title": "검색", "items": []}])
 
-    monkeypatch.setattr(web, "look_up", look_up)
-    model.script.append(("search_web", {"query": "환율"}))
-    said = await say("요즘 환율 어때")
-    assert said.text == "인터넷에서 '환율'로 검색할까?" and seen == []
-    model.script.append("찾은 결과를 보면 이래.")
-    assert (await say("응")).text == "찾은 결과를 보면 이래." and seen == ["환율"]
-    model.script += [("search_web", {"query": "환율"}), "이래."]
-    await say("환율 검색해 줘")
-    assert seen == ["환율", "환율"]
-
-
-# --- 문서 찾기
+    monkeypatch.setattr("deokbae.skills.web.look_up", look_up)
+    model.script += [("search_web", {"query": "환율"}), "찾은 결과를 보면 이래."]
+    said = await say("지금 환율이 얼마야?")
+    assert said.text == "찾은 결과를 보면 이래." and seen == ["환율"]
 
 
 def test_문서를_고치면_바로_새_내용을_찾는다():
