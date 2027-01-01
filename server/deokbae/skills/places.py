@@ -18,6 +18,8 @@ position: ContextVar[tuple[float, float] | None] = ContextVar("position", defaul
 WAYS = ("차", "대중교통", "걷기", "자전거")
 APPS = ("네이버 지도", "티맵", "카카오맵")
 APP_ID = "io.github.deokbae"
+# 네이버 장소 분류 가운데 먹는 곳
+_FOOD = re.compile(r"음식점|한식|중식|일식|양식|분식|아시아|육류|해물|생선|뷔페|국수|치킨|피자|카페|술집")
 
 
 def distance(a: tuple[float, float], b: tuple[float, float]) -> int:
@@ -49,8 +51,19 @@ async def _find(query: str, count: int = 5) -> list[dict]:
             lat, lon = int(i["mapy"]) / 1e7, int(i["mapx"]) / 1e7
         except KeyError, ValueError:
             continue
-        group = i.get("category", "").split(">")[-1].strip()
-        found.append({"name": name, "address": address, "group": group, "url": _search_link(f"{name} {address}"), "lat": lat, "lon": lon})
+        kinds = i.get("category", "")
+        group = kinds.split(">")[-1].strip()
+        found.append(
+            {
+                "name": name,
+                "address": address,
+                "group": group,
+                "url": _search_link(f"{name} {address}"),
+                "lat": lat,
+                "lon": lon,
+                "food": bool(_FOOD.match(kinds)),
+            }
+        )
     return found
 
 
@@ -96,7 +109,14 @@ async def find_nearby(what: str, place: str = "") -> Answer:
             ],
         )
     query = f"{place} {what}"
-    found = [p for p in await _find(query) if not any(a in p["name"] + p["group"] for a in avoid)]
+    found, liked = await _find(query), ""
+    if what.replace(" ", "") in ("맛집", "음식점", "식당", "밥집"):
+        # 음식을 정하지 않았으면 좋아하는 음식부터 찾는다 (낚시처럼 음식이 아닌 것은 결과에 음식점이 없어 빠진다)
+        for like in memory.likes()[:3]:
+            if mine := [p for p in await _find(f"{place} {like}", 3) if p["food"]]:
+                found, liked = mine + [p for p in found if p["name"] not in {m["name"] for m in mine}], like
+                break
+    found = [p for p in found if not any(a in p["name"] + p["group"] for a in avoid)]
     more = {"kind": "map", "title": f"{query} 더 보기", "url": _search_link(query)}
     if not found:
         return Answer(say=f"{place}에서 {josa(what, '을', '를')} 찾지 못했어. 지도에서 더 찾아볼 수 있어.", cards=[more])
@@ -105,9 +125,10 @@ async def find_nearby(what: str, place: str = "") -> Answer:
             p["far"] = far(distance(here, (p["lat"], p["lon"])))
     names = ", ".join(p["name"] for p in found[:3])
     # 평점은 네이버가 주지 않아 지도에서 확인한다
+    said = f"{josa(liked, '을', '를')} 좋아하니까 그쪽부터 골랐어." if liked else f"{place} {josa(what, '은', '는')}"
     return Answer(
-        say=f"{place} {josa(what, '은', '는')} {names} 있어.",
-        cards=[{"kind": "places", "title": query, "items": found, "url": more["url"]}],
+        say=f"{said} {names} 있어.",
+        cards=[{"kind": "places", "title": query, "items": found[:5], "url": more["url"]}],
     )
 
 

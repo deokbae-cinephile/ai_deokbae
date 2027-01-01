@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 export const button = 'min-h-11 border-2 border-line px-4'
-export const field = 'min-h-11 w-full border-2 border-line bg-ground px-3 [color-scheme:dark]'
+export const field = 'min-h-11 w-full border-2 border-line bg-ground px-3'
 
 export function Part({ title, children }: { title: string; children: ReactNode }) {
   return (

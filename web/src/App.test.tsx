@@ -189,7 +189,11 @@ test('부르는 말을 기다리다가 부르면 답한다', async () => {
 })
 
 const today = {
-  events: [{ name: '어머니 생신', when: '모레', lunar: true, yearly: true, line: '| 어머니 생신 |' }],
+  events: [
+    { name: '어머니 생신', when: '모레', lunar: true, yearly: true, line: '| 어머니 생신 |' },
+    { name: '분리수거', when: '오늘', repeat: '매주', line: '| 분리수거 |' },
+    { name: '분리수거', when: '1월 8일 금요일', repeat: '매주', line: '| 분리수거 |' },
+  ],
   todos: [{ text: '우유 사기', done: false, due: '2027-01-02', line: '- [ ] 우유 사기' }],
   reminders: [{ id: 3, text: '약', when: '오늘 오후 9시', repeat: '매일' }],
   trips: [],
@@ -204,6 +208,7 @@ test('오늘 화면에서 일정을 넣고 할 일을 끝낸다', async () => {
   const { container } = render(<App />)
   await userEvent.click(screen.getByRole('button', { name: '오늘' }))
   expect(await screen.findByText('모레 어머니 생신 (음력)')).toBeVisible()
+  expect(screen.getAllByText(/분리수거/)).toHaveLength(1)
   expect((await axe(container)).violations).toEqual([])
   await userEvent.click(screen.getByRole('checkbox', { name: /우유 사기/ }))
   await waitFor(() => expect(sent('/api/todos/mark')).toEqual([{ line: '- [ ] 우유 사기', done: true }]))

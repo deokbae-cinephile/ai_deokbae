@@ -86,3 +86,10 @@ async def test_네이버_결과는_모델에_넘기지_않고_목록으로만_�
     found = await web.look_up("환율")
     assert "바꿈 비율" in found.data and "네이버에서" not in found.data
     assert [c["title"] for c in found.cards] == ["검색: 환율", "네이버 검색"]
+
+
+async def test_음식을_정하지_않으면_좋아하는_음식부터_찾는다(naver):
+    memory.add("낚시를 좋아함", "취향")
+    memory.add("국밥을 정말 좋아함", "취향")
+    found = await run("find_nearby", {"what": "맛집", "place": "가상시"})
+    assert found.say.startswith("국밥을 좋아하니까") and naver == [("local", "가상시 맛집"), ("local", "가상시 국밥")]

@@ -18,15 +18,17 @@ export function TodayView() {
 
   if (!data) return <p role="status">{error || '불러오는 중'}</p>
   const open = data.todos.filter((t) => !t.done)
+  // 되풀이하는 일정은 가장 가까운 것만 보인다
+  const events = data.events.filter((e, i, all) => all.findIndex((x) => x.line === e.line) === i)
   return (
     <>
       {error && <p role="alert">{error}</p>}
       {data.weather && <CardView card={data.weather} />}
 
       <Part title="일정">
-        {data.events.length ? (
+        {events.length ? (
           <ul>
-            {data.events.slice(0, 30).map((e, i) => (
+            {events.slice(0, 30).map((e, i) => (
               <Row
                 key={i}
                 words={join(

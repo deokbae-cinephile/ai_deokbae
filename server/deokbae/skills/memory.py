@@ -56,6 +56,14 @@ def avoids() -> list[str]:
     return [m[1] for item in everything() for m in _AVOID.finditer(item["text"]) if len(m[1]) > 1]
 
 
+_LIKE = re.compile(r"([가-힣]{2,10}?)(?:을|를|은|는|이|가)?\s*(?:아주|정말|제일|가장|많이)?\s*(?:좋아|즐겨)")
+
+
+def likes() -> list[str]:
+    """좋아한다고 기억한 것. 최근에 기억한 것부터"""
+    return [m[1] for item in reversed(everything()) for m in _LIKE.finditer(item["text"])]
+
+
 def remove(line: str) -> bool:
     """방금 한 기억을 없던 일로 한다. 바꾸며 그은 취소선은 되돌리지 않는다"""
     return bool(_LINE.fullmatch(line)) and vault.replace_line(vault.area("기억"), line, None)
