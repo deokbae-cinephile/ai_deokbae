@@ -9,25 +9,37 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.ImageDecoder
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.util.Base64
 import android.view.WindowInsets
+import android.webkit.GeolocationPermissions
 import android.webkit.PermissionRequest
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import java.io.ByteArrayOutputStream
 import kotlin.concurrent.thread
+import org.json.JSONObject
 
 /** 맥의 덕배 화면을 보인다. 위젯으로 열면 화면이 뜨자마자 듣는다 */
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private var loaded = false
-    private var listenSoon = false
-    private var asked: PermissionRequest? = null
+
+    /** 화면이 뜨면 시킬 일: listen(듣기), read-briefing(읽어 주기), today(오늘 보기) */
+    private var todo = ""
+    private var share: JSONObject? = null
+    private val granted = mutableMapOf<Int, (Boolean) -> Unit>()
+    private var chosen: ValueCallback<Array<Uri>>? = null
 
     @SuppressLint("SetJavaScriptEnabled") // 우리 서버의 화면만 연다
     override fun onCreate(state: Bundle?) {
@@ -39,7 +51,7 @@ class MainActivity : Activity() {
         // 답을 누르지 않아도 소리로 튼다
         web.settings.mediaPlaybackRequiresUserGesture = false
         web.webViewClient = Pages()
-        web.webChromeClient = Microphone()
+        web.webChromeClient = Asks()
         // 상태 표시줄과 키보드에 가리지 않게 한다
         web.setOnApplyWindowInsetsListener { view, insets ->
             val edge = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime() or WindowInsets.Type.displayCutout())
@@ -47,26 +59,75 @@ class MainActivity : Activity() {
             WindowInsets.CONSUMED
         }
         setContentView(web)
-        listenSoon = intent.action == LISTEN
-        load()
-        if (!listenSoon) offerWidget()
+        take(intent)
+        web.loadUrl(address())
+        if (todo.isEmpty() && share == null) offerWidget()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.action != LISTEN) return
-        if (loaded) web.evaluateJavascript("window.dispatchEvent(new Event('deokbae-listen'))", null)
-        else {
-            listenSoon = true
-            load()
+        take(intent)
+        if (loaded) deliver() else web.loadUrl(address())
+    }
+
+    /** 무엇 때문에 열렸는지 본다 */
+    private fun take(intent: Intent) {
+        todo = when (intent.action) {
+            LISTEN -> "listen"
+            READ -> "read-" + (intent.getStringExtra("kind") ?: "briefing")
+            TODAY -> "today"
+            else -> ""
+        }
+        if (intent.action == Intent.ACTION_SEND) receive(intent)
+    }
+
+    private fun receive(intent: Intent) {
+        val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+        @Suppress("DEPRECATION") // 새 방식은 안드로이드 13부터 있다
+        val image: Uri? = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) else intent.getParcelableExtra(Intent.EXTRA_STREAM)
+        if (image == null) {
+            share = JSONObject().put("text", text)
+            return
+        }
+        thread {
+            val picture = runCatching { shrink(image) }.getOrNull()
+            runOnUiThread {
+                share = JSONObject().put("text", text).put("image", picture ?: "")
+                if (loaded) deliver()
+            }
         }
     }
 
+    /** 긴 쪽 1600픽셀 JPEG로 줄인다 */
+    private fun shrink(uri: Uri): String {
+        val picture = ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) { decoder, info, _ ->
+            val scale = minOf(1f, 1600f / maxOf(info.size.width, info.size.height))
+            decoder.setTargetSize((info.size.width * scale).toInt().coerceAtLeast(1), (info.size.height * scale).toInt().coerceAtLeast(1))
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+        val out = ByteArrayOutputStream()
+        picture.compress(Bitmap.CompressFormat.JPEG, 85, out)
+        return "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+    }
+
+    /** 이미 떠 있는 화면에 할 일을 알린다 */
+    private fun deliver() {
+        if (todo.isNotEmpty()) send("deokbae-do", JSONObject.quote(todo))
+        share?.let { send("deokbae-share", it.toString()) }
+        todo = ""
+        share = null
+    }
+
+    private fun send(name: String, detail: String) = web.evaluateJavascript("window.dispatchEvent(new CustomEvent('$name',{detail:$detail}))", null)
+
     override fun onStop() {
         super.onStop()
-        // 대화로 바뀐 일정이 위젯에도 바로 보이게 한다
+        // 대화로 바뀐 일정이 위젯과 알림에도 바로 들어가게 한다
         val app = applicationContext
-        thread { TodayWidget.refresh(app) }
+        thread {
+            TodayWidget.refresh(app)
+            Alarms.refresh(app)
+        }
     }
 
     override fun onDestroy() {
@@ -74,10 +135,8 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    private fun load() = web.loadUrl(address())
-
-    /** 위젯으로 열었으면 맥에 다시 연결된 뒤에도 바로 듣는다 */
-    private fun address() = BuildConfig.URL + if (listenSoon) "/#listen" else "/"
+    /** 위젯이나 알림으로 열었으면 맥에 다시 연결된 뒤에도 그 일을 한다 */
+    private fun address() = BuildConfig.URL + if (todo.isEmpty()) "/" else "/#$todo"
 
     /** 앱이 위젯을 몰래 올릴 수는 없어, 처음 한 번 확인 창을 띄운다 */
     private fun offerWidget() {
@@ -88,16 +147,46 @@ class MainActivity : Activity() {
         if (manager.isRequestPinAppWidgetSupported && manager.requestPinAppWidget(widget, null, null)) kept.edit().putBoolean("offered", true).apply()
     }
 
+    /** 알림 권한은 화면이 뜬 뒤 한 번만 묻는다 */
+    private fun askNotice() {
+        if (Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        val kept = getSharedPreferences("app", Context.MODE_PRIVATE)
+        // 첫 실행은 위젯 창과 겹치므로 그다음에 묻는다
+        if (kept.getInt("opened", 0) in 1..2 && granted.isEmpty()) ask(Manifest.permission.POST_NOTIFICATIONS) {}
+        kept.edit().putInt("opened", kept.getInt("opened", 0) + 1).apply()
+    }
+
+    private fun ask(permission: String, then: (Boolean) -> Unit) {
+        if (checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) return then(true)
+        val code = granted.size + 1
+        granted[code] = then
+        requestPermissions(arrayOf(permission), code)
+    }
+
+    override fun onRequestPermissionsResult(code: Int, names: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(code, names, results)
+        granted.remove(code)?.invoke(results.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+    }
+
+    @Deprecated("라이브러리 없이 결과를 받는 방법은 이것뿐이다")
+    override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        chosen?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data))
+        chosen = null
+    }
+
     private inner class Pages : WebViewClient() {
         private var failed = false
 
-        override fun onPageStarted(view: WebView, url: String, icon: android.graphics.Bitmap?) {
+        override fun onPageStarted(view: WebView, url: String, icon: Bitmap?) {
             failed = false
         }
 
         override fun onPageFinished(view: WebView, url: String) {
             loaded = !failed && url.startsWith(BuildConfig.URL)
-            if (loaded) listenSoon = false
+            if (!loaded) return
+            todo = "" // 주소에 담아 보냈다
+            deliver()
+            askNotice()
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) = offline(view, request)
@@ -114,34 +203,47 @@ class MainActivity : Activity() {
         /** 지도나 링크는 다른 앱에서 연다 */
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             if (ours(request.url)) return false
+            if (request.url.scheme !in setOf("https", "http", "nmap", "tmap", "kakaomap", "tel")) return true
             try {
                 startActivity(Intent(Intent.ACTION_VIEW, request.url))
             } catch (_: ActivityNotFoundException) {
+                send("deokbae-noapp", JSONObject.quote(request.url.scheme))
             }
             return true
         }
     }
 
-    private fun ours(url: Uri) = url.toString().startsWith("${BuildConfig.URL}/")
+    private fun ours(url: Uri) = "$url/".startsWith("${BuildConfig.URL}/")
 
-    private inner class Microphone : WebChromeClient() {
+    private inner class Asks : WebChromeClient() {
         override fun onPermissionRequest(request: PermissionRequest) {
             val mic = PermissionRequest.RESOURCE_AUDIO_CAPTURE
-            if (!ours(request.origin) && !ours(Uri.parse("${request.origin}/")) || mic !in request.resources) return request.deny()
-            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) return request.grant(arrayOf(mic))
-            asked = request
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
+            if (!ours(request.origin) || mic !in request.resources) return request.deny()
+            ask(Manifest.permission.RECORD_AUDIO) { if (it) request.grant(arrayOf(mic)) else request.deny() }
         }
-    }
 
-    override fun onRequestPermissionsResult(code: Int, names: Array<out String>, results: IntArray) {
-        super.onRequestPermissionsResult(code, names, results)
-        val request = asked ?: return
-        asked = null
-        if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else request.deny()
+        override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
+            if (!ours(Uri.parse(origin))) return callback.invoke(origin, false, false)
+            ask(Manifest.permission.ACCESS_COARSE_LOCATION) { callback.invoke(origin, it, false) }
+        }
+
+        override fun onShowFileChooser(view: WebView, result: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+            chosen?.onReceiveValue(null)
+            chosen = result
+            return try {
+                @Suppress("DEPRECATION")
+                startActivityForResult(params.createIntent(), 1)
+                true
+            } catch (_: ActivityNotFoundException) {
+                chosen = null
+                false
+            }
+        }
     }
 
     companion object {
         const val LISTEN = "io.github.deokbae.LISTEN"
+        const val READ = "io.github.deokbae.READ"
+        const val TODAY = "io.github.deokbae.TODAY"
     }
 }
