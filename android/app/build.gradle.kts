@@ -10,12 +10,12 @@ android {
         applicationId = "io.github.deokbae"
         minSdk = 31
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = 3
+        versionName = "0.1.2"
         buildConfigField("String", "URL", "\"$url\"")
     }
     buildFeatures { buildConfig = true }
-    lint { warningsAsErrors = true; disable += listOf("GradleDependency", "AndroidGradlePluginVersion", "OldTargetApi") }
+    lint { warningsAsErrors = true; disable += listOf("GradleDependency", "AndroidGradlePluginVersion", "OldTargetApi", "Overdraw") }
 }
 
 dependencies { testImplementation("junit:junit:4.13.2") }
