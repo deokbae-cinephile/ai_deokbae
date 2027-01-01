@@ -67,7 +67,7 @@ async def _find(query: str, count: int = 5) -> list[dict]:
     return found
 
 
-async def _where(place: str) -> dict:
+async def where(place: str) -> dict:
     """장소 이름 → 좌표. 출조 장소, 네이버, 시·군 이름 순으로 찾는다"""
     try:
         for t in (await trips.upcoming())[0]:
@@ -143,6 +143,12 @@ def _app_links(goal: dict, by: str) -> dict[str, str]:
     return links
 
 
+def app_link(goal: dict, by: str = "차") -> str:
+    """설정한 앱으로 길 안내를 여는 주소"""
+    links = _app_links(goal, by)
+    return links.get(store.settings()["navi"]) or links["네이버 지도"]
+
+
 @skill(
     "가는 길을 안내할 지도나 내비를 연다. '~ 어떻게 가', '~까지 길 안내해 줘', '티맵으로 ~ 가자'에 쓴다",
     ("to",),
@@ -154,7 +160,7 @@ async def find_way(to: str, by: str = "차", app: str = "") -> Answer:
     by = by if by in WAYS else "차"
     wanted = next((a for a in APPS if app and app.replace(" ", "")[:3] == a.replace(" ", "")[:3]), "") or store.settings()["navi"]
     try:
-        goal = await _where(to)
+        goal = await where(to)
     except SkillError:
         return Answer(say=f"{josa(to, '을', '를')} 지도에서 찾아 줄게.", cards=[{"kind": "map", "title": to, "url": _search_link(to)}])
     links = _app_links(goal, by)

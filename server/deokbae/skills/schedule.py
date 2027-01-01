@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from .. import dates, store, vault
 from .registry import Answer, SkillError, clock, day, josa, skill
 
-EVENT = ["이름", "날짜", "시각", "되풀이", "메모"]
+EVENT = ["이름", "날짜", "시각", "되풀이", "장소", "메모"]
 YEARLY = ["이름", "날짜", "달력", "메모"]
 
 
@@ -42,6 +42,7 @@ def between(start: date, end: date) -> tuple[list[dict], list[int]]:
                     "yearly": True,
                     "lunar": kind == "음력",
                     "repeat": "매년",
+                    "place": "",
                     "line": lines[i],
                     "origin": f"{kind} {md[0]}월 {md[1]}일",
                 }
@@ -65,6 +66,7 @@ def between(start: date, end: date) -> tuple[list[dict], list[int]]:
                     "yearly": False,
                     "lunar": False,
                     "repeat": repeat,
+                    "place": row.get("장소", ""),
                     "line": lines[i],
                     "origin": "",
                 }
@@ -135,19 +137,29 @@ def _confirm(action: str, args: dict, title: str, detail: str) -> Answer:
     date="첫 날짜 YYYY-MM-DD",
     time="시각 HH:MM(말하지 않았으면 비움)",
     repeat="되풀이: 매일·평일·매주·매월·매년 중 하나(없으면 비움)",
+    place="가야 하는 장소(말했을 때만)",
     memo="덧붙인 말(선택)",
 )
-def add_event(name: str, date: str, time: str = "", repeat: str = "", memo: str = "") -> Answer:
+def add_event(name: str, date: str, time: str = "", repeat: str = "", place: str = "", memo: str = "") -> Answer:
     d, t = day(date), clock(time)
     if repeat and repeat not in dates.REPEATS:
         repeat = ""
     today = store.now().date()
     detail = " ".join(x for x in (repeat, dates.spoken(d, today), dates.spoken_time(t), vault.cell(name)) if x)
+    if place:
+        detail += f"({vault.cell(place)})"
     if d < today and not repeat:
         detail += "(지난 날짜야)"
     return _confirm(
         "event",
-        {"name": vault.cell(name), "date": d.isoformat(), "time": t, "repeat": repeat, "memo": vault.cell(memo)},
+        {
+            "name": vault.cell(name),
+            "date": d.isoformat(),
+            "time": t,
+            "repeat": repeat,
+            "place": vault.cell(place),
+            "memo": vault.cell(memo),
+        },
         "일정 등록",
         detail,
     )
@@ -191,7 +203,14 @@ def save(action: str, args: dict) -> str:
         repeat = str(args.get("repeat") or "")
         if repeat and repeat not in dates.REPEATS:
             raise SkillError("되풀이를 알아듣지 못했어.")
-        values = [name, day(str(args.get("date") or "")).isoformat(), clock(str(args.get("time") or "")), repeat, memo]
+        values = [
+            name,
+            day(str(args.get("date") or "")).isoformat(),
+            clock(str(args.get("time") or "")),
+            repeat,
+            vault.cell(args.get("place"))[:60],
+            memo,
+        ]
         vault.add_row(vault.area("일정"), "일정", EVENT, values, _start())
     elif action == "anniversary":
         kind = args.get("calendar")

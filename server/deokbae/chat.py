@@ -165,7 +165,7 @@ async def respond(
     # 약 100m로 줄여, 정확한 위치를 밖으로 보내지 않는다
     places.position.set((round(where[0], 3), round(where[1], 3)) if where else None)
     if where:
-        store.save_settings({"here": [round(where[0], 2), round(where[1], 2)]})
+        store.save_settings({"here": [round(where[0], 2), round(where[1], 2)], "here_at": store.stamp()})
 
     async def answer(result: skills.Answer) -> AsyncIterator[dict]:
         nonlocal said

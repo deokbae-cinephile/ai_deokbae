@@ -22,7 +22,7 @@
 |---|---|
 | `GET /api/today` | 일정, 할 일, 알림, 출조, 날씨. 위젯도 이것을 봄 |
 | `GET /api/alarms` | 앞으로 두 주 동안 울릴 알림. 휴대폰이 받아 가면 맥은 같은 것을 보내지 않음 |
-| `GET /api/briefing/{briefing,evening}` | 아침 브리핑, 저녁 정리 |
+| `GET /api/briefing/{briefing,evening,fishing}` | 아침 브리핑, 저녁 정리, 내일 출조 |
 | `GET /api/records` | 기억, 가계부(`?month=`), 건강 기록 |
 | `POST /api/schedule` | `{action: event 또는 anniversary, args}` |
 | `POST /api/todos`, `POST /api/todos/mark` | 할 일 넣기, 끝내기·미루기 |

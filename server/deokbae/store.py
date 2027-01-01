@@ -122,11 +122,15 @@ DEFAULTS: dict[str, Any] = {
     "lon": None,
     # 앱을 열어 둔 동안 "덕배형"을 듣는다
     "wake": False,
+    # 나가기 전에 알리기, 잠금 화면에서도 듣기
+    "leave": True,
+    "locked": True,
     # 길 안내에 쓸 앱과 답할 모델(비우면 기본 모델)
     "navi": "네이버 지도",
     "model": "",
     # 앱을 쓸 때의 마지막 위치 [위도, 경도]. 약 1km로 줄여 하나만 두고 덮어쓴다
     "here": None,
+    "here_at": "",
     # 휴대폰 앱이 알림을 마지막으로 받아 간 때
     "phone_seen": "",
 }

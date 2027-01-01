@@ -35,6 +35,7 @@ cd android && ./gradlew installDebug
 |---|---|
 | 위젯을 누른 것처럼 열기 | `adb shell am start -a io.github.deokbae.LISTEN -n io.github.deokbae/.MainActivity` |
 | 브리핑 알림을 누른 것처럼 열기 | `adb shell am start -a io.github.deokbae.READ --es kind briefing -n io.github.deokbae/.MainActivity` |
+| 측면 버튼으로 부르기 | `adb shell cmd role add-role-holder android.app.role.ASSISTANT io.github.deokbae` 뒤 `adb shell input keyevent --longpress KEYCODE_ASSIST` |
 | 예약한 알림 보기 | `adb shell dumpsys alarm \| grep deokbae` |
 
 음성 대화는 크롬의 `--use-file-for-fake-audio-capture`에 WAV를 넣어 처음부터 끝까지 시험할 수 있습니다.

@@ -15,6 +15,7 @@ export function TodayView() {
   const [name, setName] = useState('')
   const [date, setDate] = useState('')
   const [time, setTime] = useState('')
+  const [place, setPlace] = useState('')
   const [yearly, setYearly] = useState('')
 
   if (!data) return <p role="status">{error || '불러오는 중'}</p>
@@ -38,6 +39,7 @@ export function TodayView() {
                   e.name,
                   e.lunar && '(음력)',
                   e.repeat && !e.yearly && `(${e.repeat})`,
+                  e.place && `· ${e.place}`,
                   e.memo && `· ${e.memo}`,
                 )}
                 onRemove={() => void run(() => api.remove('schedule', e.line ?? ''))}
@@ -57,9 +59,9 @@ export function TodayView() {
               const done = await run(() =>
                 yearly
                   ? api.addEvent('anniversary', { name, month_day: date.slice(5), calendar: yearly })
-                  : api.addEvent('event', { name, date, time }),
+                  : api.addEvent('event', { name, date, time, place }),
               )
-              if (done) [setName, setDate, setTime].forEach((set) => set(''))
+              if (done) [setName, setDate, setTime, setPlace].forEach((set) => set(''))
             }}
           >
             <label>
@@ -70,6 +72,12 @@ export function TodayView() {
               날짜
               <input required type="date" value={date} onChange={(e) => setDate(e.target.value)} className={field} />
             </label>
+            {!yearly && (
+              <label>
+                장소(적으면 나갈 때를 알려 줄게)
+                <input value={place} onChange={(e) => setPlace(e.target.value)} className={field} />
+              </label>
+            )}
             {!yearly && (
               <label>
                 시각(없으면 비워 둬)
