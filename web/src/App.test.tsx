@@ -58,6 +58,18 @@ test('단추를 누르면 듣고 답을 글로 보인다', async () => {
   expect((await axe(container)).violations).toEqual([])
 })
 
+test('글을 쓰려고 키보드가 열리면 최근 대화로 맞춘다', async () => {
+  render(<App />)
+  const moved = vi.spyOn(Element.prototype, 'scrollIntoView')
+  window.dispatchEvent(new Event('resize'))
+  expect(moved).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('textbox'))
+  moved.mockClear()
+  window.dispatchEvent(new Event('resize'))
+  expect(moved).toHaveBeenCalledOnce()
+  moved.mockRestore()
+})
+
 test('위젯을 누르면 단추를 누르지 않아도 바로 듣는다', async () => {
   heard.mockReturnValue(new Promise(() => {}))
   window.location.hash = '#listen'
