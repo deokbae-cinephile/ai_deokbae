@@ -37,3 +37,7 @@ def test_다른_말은_건드리지_않는다(text):
 )
 def test_덕배형으로_시작할_때만_부른_것으로_본다(heard, rest):
     assert words.wake(heard) == rest
+
+
+def test_덕배의_이름을_잘못_적으면_고친다():
+    assert words.fix("덕대형 고마워. 역시 떡배야", {}) == "덕배형 고마워. 역시 덕배야"

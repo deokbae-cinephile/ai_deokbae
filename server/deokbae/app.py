@@ -67,8 +67,8 @@ async def listen(request: Request, wake: bool = False):
         # 부른 것이 아니면 들은 말을 돌려주지도 남기지도 않는다
         rest = words.wake(text)
         return {"called": rest is not None, "text": words.fix(rest, vault.words()) if rest else ""}
-    # 비슷하게 잘못 적힌 '덕대형'도 부르는 말로 본다
-    if rest := words.wake(text):
+    # 단추를 누르고 한 말이라 엿들을 걱정이 없으므로, '석대형'처럼 더 다르게 적혀도 부르는 말로 본다
+    if rest := words.wake(text, 2):
         text = f"{words.WAKE}, {rest}"
     return {"text": words.fix(text, vault.words())}
 

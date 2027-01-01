@@ -39,9 +39,13 @@ def _limit(sound: str) -> float:
     return 0.5 if len(sound) <= 5 else len(sound) * 0.25
 
 
+# 받아쓰기가 이 앱의 이름을 잘못 적는 모양
+OWN = {"덕배": ["덕대", "덕베", "떡배", "덕때"]}
+
+
 def fix(text: str, words: dict[str, list[str]]) -> str:
     """words: 바른 낱말 → 틀리게 적히는 모양들. 틀린 모양은 그대로 바꾸고, 그 밖에는 소리가 비슷한 어절의 앞부분을 바꾼다"""
-    for right, wrongs in words.items():
+    for right, wrongs in {**OWN, **words}.items():
         for wrong in wrongs:
             text = text.replace(wrong, right)
     known = [(w, jamo(w)) for w in words if len(w) >= 2]
@@ -66,11 +70,11 @@ def fix(text: str, words: dict[str, list[str]]) -> str:
 WAKE = "덕배형"
 
 
-def wake(text: str) -> str | None:
+def wake(text: str, limit: float = 1.5) -> str | None:
     """'덕배형'으로 시작하면 그 뒤의 말(없으면 빈 글), 부른 것이 아니면 None"""
     said = text.strip().lstrip(",. ")
     compact = said.replace(" ", "")[:3].rstrip(",.!?")
-    if len(compact) == 3 and distance(jamo(compact), jamo(WAKE)) <= 1.5:
+    if len(compact) == 3 and distance(jamo(compact), jamo(WAKE)) <= limit:
         # 띄어 적혔어도 세 글자만큼 건너뛴다
         count = 0
         for i, ch in enumerate(said):

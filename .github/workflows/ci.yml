@@ -23,3 +23,76 @@ jobs:
             echo "$found"
             exit 1
           fi
+
+  # 문서만 바뀌면 아래 검사는 단계를 건너뛴 채 성공한다 (필수 검사가 비어 병합이 막히지 않게)
+  changes:
+    name: 바뀐 곳
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.look.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: look
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if git diff --name-only "$BASE" HEAD | grep -qvE '\.md$'; then echo "code=true" >> "$GITHUB_OUTPUT"; else echo "code=false" >> "$GITHUB_OUTPUT"; fi
+
+  server:
+    name: 서버
+    needs: changes
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - if: needs.changes.outputs.code == 'true'
+        uses: actions/checkout@v7
+      - if: needs.changes.outputs.code == 'true'
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+          cache: pip
+          cache-dependency-path: server/requirements*.txt
+      - if: needs.changes.outputs.code == 'true'
+        run: pip install -r requirements-dev.txt && ruff check . && ruff format --check . && python -m pytest -q
+
+  web:
+    name: 화면
+    needs: changes
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - if: needs.changes.outputs.code == 'true'
+        uses: actions/checkout@v7
+      - if: needs.changes.outputs.code == 'true'
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - if: needs.changes.outputs.code == 'true'
+        run: npm ci && npm run lint && npm run format:check && npm test && npm run build
+
+  android:
+    name: 안드로이드
+    needs: changes
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - if: needs.changes.outputs.code == 'true'
+        uses: actions/checkout@v7
+      - if: needs.changes.outputs.code == 'true'
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - if: needs.changes.outputs.code == 'true'
+        run: ./gradlew assembleDebug testDebugUnitTest lintDebug
