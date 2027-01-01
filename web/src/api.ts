@@ -27,7 +27,8 @@ const Item = z.looseObject({
   memo: text,
   amount: z.number().nullish(),
   place: text,
-  done: z.boolean().optional(),
+  // 할 일은 참·거짓, 알림은 0·1로 온다
+  done: z.union([z.boolean(), z.number()]).transform(Boolean).optional(),
   far: text,
   address: text,
   left: text,
@@ -48,6 +49,7 @@ const Card = z.looseObject({
   links: z.array(z.object({ name: z.string(), url: z.string() })).optional(),
   args: z.record(z.string(), z.string()).optional(),
   id: text,
+  line: text,
   removable: z.boolean().optional(),
   postpone: text,
   total: z.number().nullish(),
@@ -64,7 +66,10 @@ const Message = z.object({
   id: z.number(),
   role: z.enum(['user', 'assistant']),
   text: z.string(),
-  cards: z.array(Card),
+  created: z.string().optional(),
+  wrong: z.boolean().optional(),
+  // 읽지 못하는 카드가 있어도 대화는 보인다
+  cards: z.array(Card).catch([]),
 })
 export type Message = z.infer<typeof Message>
 
@@ -105,7 +110,11 @@ const post = (body: unknown, signal?: AbortSignal): RequestInit => ({
 
 export const ping = async () => void (await call('/api/status'))
 
-export const history = async () => z.array(Message).parse(await (await call('/api/messages')).json())
+export const history = async (find = '') =>
+  z.array(Message).parse(await (await call(`/api/messages${find && `?q=${encodeURIComponent(find)}`}`)).json())
+export const forget = async (id: number) => void (await call(`/api/messages/${id}`, { method: 'DELETE' }))
+/** 틀린 답을 모아 두었다가 고친 뒤 다시 시험한다 */
+export const wrong = async (id: number) => void (await call('/api/feedback', post({ message_id: id, kind: '답' })))
 
 /** 부른 것이 아니면 called가 false이고 들은 말은 돌아오지 않는다 */
 export async function wake(wav: Blob, signal: AbortSignal) {
@@ -197,7 +206,10 @@ async function* events(path: string, ask: unknown, signal: AbortSignal): AsyncGe
       if (done) return
       const lines = (rest + value).split('\n')
       rest = lines.pop() ?? ''
-      for (const line of lines) if (line) yield Event.parse(JSON.parse(line))
+      for (const line of lines) {
+        const event = Event.safeParse(line ? JSON.parse(line) : null)
+        if (event.success) yield event.data
+      }
     }
   } catch (e) {
     if (e instanceof TypeError) throw new OfflineError()

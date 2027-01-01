@@ -170,10 +170,10 @@ async def today():
 
 
 @app.get("/api/alarms")
-def get_alarms():
+async def get_alarms():
     """휴대폰 앱이 받아 가서 미리 맞춰 둔다"""
     store.save_settings({"phone_seen": store.stamp()})
-    return {"alarms": alarms.planned()}
+    return {"alarms": await alarms.planned()}
 
 
 class Here(BaseModel):

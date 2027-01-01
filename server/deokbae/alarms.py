@@ -4,17 +4,29 @@ from datetime import date, datetime, time, timedelta
 
 from . import dates, store
 from .jobs import AT, aheads
-from .skills import reminders, schedule, todos
+from .skills import SkillError, reminders, schedule, todos, trips
 from .skills.registry import josa
 
 DAYS = 14
 LIMIT = 200
 
 
-def _events(now: datetime, until: datetime) -> list[dict]:
+async def _fishing() -> list[dict]:
+    """출조도 일정처럼 알린다. 받지 못하면 뺀다"""
+    try:
+        found, _ = await trips.upcoming()
+    except SkillError:
+        return []
+    return [
+        {"name": f"{t['place'] or t['name']} 출조", "date": date.fromisoformat(t["date"]), "time": t["time"], "memo": "", "repeat": ""}
+        for t in found
+    ]
+
+
+def _events(now: datetime, until: datetime, fishing: list[dict]) -> list[dict]:
     found = []
     events, _ = schedule.between(now.date(), until.date() + timedelta(days=7))
-    for event in events:
+    for event in [*events, *fishing]:
         for ahead in aheads(event):
             at = datetime.combine(event["date"] - timedelta(days=ahead), AT)
             # 아침 일찍 있는 일은 9시에 알리면 늦으므로 한 시간 전에 알린다
@@ -65,10 +77,10 @@ def _daily(now: datetime, until: datetime) -> list[dict]:
     return found
 
 
-def planned() -> list[dict]:
+async def planned() -> list[dict]:
     """앞으로 두 주 동안 울릴 것. 시각은 이 맥의 시각(한국)"""
     now = store.now()
     until = now + timedelta(days=DAYS)
-    found = sorted([*_events(now, until), *_reminders(now, until), *_daily(now, until)], key=lambda a: a["at"])
+    found = sorted([*_events(now, until, await _fishing()), *_reminders(now, until), *_daily(now, until)], key=lambda a: a["at"])
     hidden = store.settings()["private_push"]
     return [{**a, "at": a["at"].isoformat(timespec="minutes"), "body": "앱에서 확인해 줘." if hidden else a["body"]} for a in found[:LIMIT]]

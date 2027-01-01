@@ -3,6 +3,7 @@ import * as api from './api.ts'
 import { CardView } from './CardView.tsx'
 import { Part, Row, button, field } from './ui.tsx'
 import { useLoad } from './useLoad.ts'
+import { until } from './words.ts'
 
 const join = (...parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join(' ')
 
@@ -114,7 +115,7 @@ export function TodayView() {
                     onChange={() => void run(() => api.finish(t.line ?? ''))}
                     className="size-6 shrink-0 accent-ink"
                   />
-                  <span className="min-w-0 break-words">{join(t.text, t.due && `(${t.due}까지)`)}</span>
+                  <span className="min-w-0 break-words">{join(t.text, until(t.due))}</span>
                 </label>
                 <button
                   type="button"
@@ -150,7 +151,7 @@ export function TodayView() {
             aria-label="기한(없으면 비워 둬)"
             value={due}
             onChange={(e) => setDue(e.target.value)}
-            className={`${field} w-auto!`}
+            className={`${field} w-40!`}
           />
           <button type="submit" className={button}>
             넣기

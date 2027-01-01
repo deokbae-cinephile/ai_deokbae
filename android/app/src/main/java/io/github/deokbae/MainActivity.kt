@@ -197,7 +197,8 @@ class MainActivity : Activity() {
         private fun offline(view: WebView, request: WebResourceRequest) {
             if (!request.isForMainFrame) return
             failed = true
-            view.loadUrl("file:///android_asset/offline.html#${address()}")
+            // 실패한 화면이 마저 그려진 뒤에 바꿔야 덮이지 않는다
+            view.post { view.loadUrl("file:///android_asset/offline.html#${address()}") }
         }
 
         /** 지도나 링크는 다른 앱에서 연다 */

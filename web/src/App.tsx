@@ -29,7 +29,7 @@ type Tab = (typeof TABS)[number][0]
 const HERE_MS = 10 * 60_000 // 위치는 10분에 한 번만 새로 본다
 const REACTION_MS = 2000 // 완료·못 알아들음은 잠깐 보이고 대기로 돌아감
 
-type Line = { key: string; role: 'user' | 'assistant'; text: string; cards: api.Card[] }
+type Line = { key: string; id?: number; wrong?: boolean; role: 'user' | 'assistant'; text: string; cards: api.Card[] }
 
 const aborted = (e: unknown) => e instanceof DOMException && e.name === 'AbortError'
 const micError = (e: unknown) =>
@@ -137,6 +137,7 @@ export function App() {
         } else if (event.type === 'notice') {
           setNotice(event.text)
         } else {
+          setLines((all) => all.map((l) => (l.key === key ? { ...l, id: event.id } : l)))
           // 답은 다 왔다. 기억할 것을 고르는 일이 남아도 소리가 끝나면 대기로 돌아간다
           void player.done().then(() => {
             if (mine.stop.signal.aborted) return
@@ -248,6 +249,16 @@ export function App() {
     void memo(text.replace(url, '').trim(), given.image ? [given.image] : [], url)
   }
 
+  async function mark(line: Line) {
+    if (!line.id) return
+    try {
+      await api.wrong(line.id)
+      setLines((all) => all.map((l) => (l.key === line.key ? { ...l, wrong: true } : l)))
+    } catch (e) {
+      failed(e)
+    }
+  }
+
   async function confirm(card: api.Card) {
     const mine = begin()
     setMood('think')
@@ -356,6 +367,16 @@ export function App() {
                       onConfirm={i === lines.length - 1 ? () => void confirm(card) : undefined}
                     />
                   ))}
+                  {line.role === 'assistant' && line.id && (
+                    <button
+                      type="button"
+                      disabled={line.wrong}
+                      onClick={() => void mark(line)}
+                      className="min-h-8 pr-3 text-sm text-soft underline disabled:no-underline"
+                    >
+                      {line.wrong ? '틀렸다고 적어 뒀어' : '틀렸어'}
+                    </button>
+                  )}
                 </li>
               ))}
             </ol>

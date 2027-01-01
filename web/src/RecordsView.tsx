@@ -1,6 +1,7 @@
+import { useState } from 'react'
 import * as api from './api.ts'
-import { Part, Row } from './ui.tsx'
-import { useLoad } from './useLoad.ts'
+import { Part, Row, button, field } from './ui.tsx'
+import { told, useLoad } from './useLoad.ts'
 
 const won = (n: number | null | undefined) => `${(n ?? 0).toLocaleString('ko-KR')}원`
 
@@ -61,6 +62,64 @@ export function RecordsView() {
           <p>"30분 걸었어"처럼 말하면 적어 둘게.</p>
         )}
       </Part>
+      <Talks />
     </>
+  )
+}
+
+/** 지난 대화를 찾고 지운다 */
+function Talks() {
+  const [find, setFind] = useState('')
+  const [found, setFound] = useState<api.Message[] | null>(null)
+  const [error, setError] = useState('')
+
+  async function run(work: () => Promise<api.Message[]>) {
+    try {
+      setFound(await work())
+      setError('')
+    } catch (e) {
+      setError(told(e))
+    }
+  }
+
+  return (
+    <Part title="지난 대화">
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void run(() => api.history(find.trim()))
+        }}
+      >
+        <input
+          type="search"
+          aria-label="찾을 말"
+          placeholder="찾을 말"
+          value={find}
+          onChange={(e) => setFind(e.target.value)}
+          className={`${field} flex-1 placeholder:text-soft`}
+        />
+        <button type="submit" className={button}>
+          찾기
+        </button>
+      </form>
+      {error && <p role="alert">{error}</p>}
+      <p role="status">{found && `${found.length}개 찾았어`}</p>
+      <ul>
+        {found &&
+          [...found].reverse().map((m) => (
+            <Row
+              key={m.id}
+              words={`${m.created?.slice(5, 10) ?? ''} ${m.role === 'user' ? '나' : '덕배'}: ${m.text}`}
+              onRemove={() =>
+                void run(async () => {
+                  await api.forget(m.id)
+                  return found.filter((x) => x.id !== m.id)
+                })
+              }
+            />
+          ))}
+      </ul>
+    </Part>
   )
 }

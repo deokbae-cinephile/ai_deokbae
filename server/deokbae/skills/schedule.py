@@ -111,12 +111,13 @@ def find_schedule(start: str, end: str, name: str = "") -> Answer:
         return Answer(say=f"{name} 일정은 찾지 못했어." if name else "그 기간에는 일정이 없어.")
     lines = [line(e, today) for e in events]
     many = f" 그리고 {len(lines) - 3}건이 더 있어." if len(lines) > 3 else ""
-    said = (
-        f"{lines[0]}, {josa(dates.left(events[0]['date'], today), '이야', '야')}."
-        if len(lines) == 1
-        else f"{len(lines)}건 있어. {josa(', '.join(lines[:3]), '이야', '야')}.{many}"
-    )
-    return Answer(say=said.replace(", 오늘이야", "이야"), cards=[card(events, "일정")])
+    if len(lines) > 1:
+        said = f"{len(lines)}건 있어. {josa(', '.join(lines[:3]), '이야', '야')}.{many}"
+    elif (events[0]["date"] - today).days in (0, 1, 2):
+        said = f"{lines[0]} 있어."
+    else:
+        said = f"{lines[0]}, {josa(dates.left(events[0]['date'], today), '이야', '야')}."
+    return Answer(say=said, cards=[card(events, "일정")])
 
 
 def _confirm(action: str, args: dict, title: str, detail: str) -> Answer:

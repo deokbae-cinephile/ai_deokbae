@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import * as api from './api.ts'
+import { until } from './words.ts'
 
 const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(' ')
 const safe = (url: string | null | undefined) => (url && /^https?:\/\//.test(url) ? url : undefined)
@@ -16,7 +17,7 @@ function words(item: api.Item) {
     won(item.amount),
     item.place,
     item.far,
-    item.due && `(${item.due}까지)`,
+    until(item.due),
   )
 }
 
@@ -38,6 +39,16 @@ export function CardView({ card, onConfirm }: { card: api.Card; onConfirm?: () =
     try {
       await pick?.run(line)
       setGone((all) => [...all, line])
+    } catch (e) {
+      setError(e instanceof api.ApiError ? e.message : '잘 안 됐어. 다시 해 줘.')
+    }
+  }
+
+  /** 방금 한 기억을 없던 일로 한다 */
+  async function undo(line: string) {
+    try {
+      await api.remove('memory', line)
+      setGone([line])
     } catch (e) {
       setError(e instanceof api.ApiError ? e.message : '잘 안 됐어. 다시 해 줘.')
     }
@@ -111,6 +122,16 @@ export function CardView({ card, onConfirm }: { card: api.Card; onConfirm?: () =
             </a>
           ))}
         </p>
+      )}
+      {card.kind === 'memory' && card.line && (
+        <button
+          type="button"
+          disabled={gone.length > 0}
+          onClick={() => void undo(card.line ?? '')}
+          className="min-h-11 text-soft underline disabled:no-underline"
+        >
+          {gone.length ? '잊었어' : '잊어 줘'}
+        </button>
       )}
       {error && <p role="alert">{error}</p>}
       {link && (

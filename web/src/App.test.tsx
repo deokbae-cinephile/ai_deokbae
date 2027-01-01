@@ -126,6 +126,18 @@ test('여러 개 가운데 고르라고 하면 눌러서 끝낼 수 있다', asy
   expect(init?.body).toBe(JSON.stringify({ line: '- [ ] 우유 사기', done: true }))
 })
 
+test('모르는 모양의 카드가 있어도 대화는 보인다', async () => {
+  const items = [{ id: 1, text: '빨래', when: '오늘 오후 2시', done: 0 }]
+  answers['/api/messages'] = () =>
+    json([
+      { id: 1, role: 'assistant', text: '알려 줄게.', cards: [{ kind: 'reminders', title: '알림 예약', items }] },
+      { id: 2, role: 'assistant', text: '이것도 보여.', cards: [{ kind: 1 }] },
+    ])
+  render(<App />)
+  expect(await screen.findByText('오늘 오후 2시 빨래')).toBeVisible()
+  expect(screen.getByText('이것도 보여.')).toBeVisible()
+})
+
 test('기록 카드에 날짜와 값을 적는다', async () => {
   const items = [{ date: '2027-01-01', name: '걷기', value: '30분' }]
   answers['/api/messages'] = () =>
@@ -210,7 +222,7 @@ test('오늘 화면에서 일정을 넣고 할 일을 끝낸다', async () => {
   expect(await screen.findByText('모레 어머니 생신 (음력)')).toBeVisible()
   expect(screen.getAllByText(/분리수거/)).toHaveLength(1)
   expect((await axe(container)).violations).toEqual([])
-  await userEvent.click(screen.getByRole('checkbox', { name: /우유 사기/ }))
+  await userEvent.click(screen.getByRole('checkbox', { name: '우유 사기 (1월 2일까지)' }))
   await waitFor(() => expect(sent('/api/todos/mark')).toEqual([{ line: '- [ ] 우유 사기', done: true }]))
   await userEvent.click(screen.getByText('일정 넣기'))
   await userEvent.type(screen.getByLabelText('이름'), '치과')
@@ -258,4 +270,36 @@ test('설정을 바꾸면 바로 저장하고, 안 되면 까닭을 알린다', 
     new Response(JSON.stringify({ detail: 'LM Studio에 없는 모델이야.' }), { status: 422 })
   await userEvent.selectOptions(screen.getByLabelText('답하는 모델'), '작은-모델')
   expect(await screen.findByRole('alert')).toHaveTextContent('LM Studio에 없는 모델이야.')
+})
+
+test('틀린 답을 표시하고, 방금 한 기억을 잊게 한다', async () => {
+  answers['/api/chat'] = () =>
+    flow(
+      { type: 'user', id: 1, text: '커피 안 마셔' },
+      { type: 'delta', text: '그렇구나.' },
+      { type: 'done', id: 2 },
+      { type: 'memory', card: { kind: 'memory', title: '기억했어', text: '커피를 마시지 않음', line: '- 커피' } },
+    )
+  answers['/api/feedback'] = () => json({ ok: true })
+  answers['/api/remove/memory'] = () => json({ ok: true })
+  render(<App />)
+  await userEvent.type(screen.getByLabelText('글로 말하기'), '커피 안 마셔{Enter}')
+  await userEvent.click(await screen.findByRole('button', { name: '틀렸어' }))
+  expect(await screen.findByText('틀렸다고 적어 뒀어')).toBeVisible()
+  expect(sent('/api/feedback')).toEqual([{ message_id: 2, kind: '답' }])
+  await userEvent.click(screen.getByRole('button', { name: '잊어 줘' }))
+  expect(await screen.findByText('잊었어')).toBeVisible()
+})
+
+test('지난 대화를 찾아 지운다', async () => {
+  const empty = { kind: 'x', title: '기록', items: [] }
+  answers['/api/records'] = () => json({ memory: [], money: empty, health: empty })
+  answers['/api/messages?q=' + encodeURIComponent('치과')] = () =>
+    json([{ id: 7, role: 'user', text: '치과 언제야', cards: [], created: '2027-01-01T10:00:00' }])
+  answers['/api/messages/7'] = () => json({ ok: true })
+  render(<App />)
+  await userEvent.click(screen.getByRole('button', { name: '기록' }))
+  await userEvent.type(await screen.findByLabelText('찾을 말'), '치과{Enter}')
+  await userEvent.click(await screen.findByRole('button', { name: '01-01 나: 치과 언제야 지우기' }))
+  expect(await screen.findByText('0개 찾았어')).toBeVisible()
 })

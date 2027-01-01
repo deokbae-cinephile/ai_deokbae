@@ -69,3 +69,14 @@ def test_있는_모델만_고를_수_있다(client, monkeypatch):
 def test_기억과_기록을_한_번에_본다(client):
     body = client.get("/api/records").json()
     assert body["memory"] == [] and body["money"]["total"] == 0 and body["health"]["items"] == []
+
+
+def test_출조도_미리_알린다(client, monkeypatch):
+    async def upcoming():
+        return [{"name": "선상", "place": "가상항", "date": "2026-12-27", "time": "05:00"}], ""
+
+    monkeypatch.setattr("deokbae.skills.trips.upcoming", upcoming)
+    assert alarms(client, "schedule") == [
+        ("2026-12-26T09:00", "가상항 출조", "내일 오전 5시"),
+        ("2026-12-27T04:00", "가상항 출조", "오늘 오전 5시"),
+    ]
