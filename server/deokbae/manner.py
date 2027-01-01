@@ -42,6 +42,14 @@ def _names() -> str:
     return "|".join(names)
 
 
+def _hailing() -> str:
+    """부를 때만 쓰는 모양"""
+    name = re.escape(store.settings()["my_name"].strip())
+    return "|".join(
+        [*([rf"{name}(?:\s?님|\s?씨|이형|아|야)"] if name else []), "동생아", "아우야", "친구야", "얘야", "주인님", "사용자님", "고객님"]
+    )
+
+
 def clean(sentence: str) -> str:
     """한 문장에서 부르는 말을 뺀다. 일정이나 문서에 들어 있는 이름은 부르는 말이 아니므로 둔다"""
     names = _names()
@@ -49,6 +57,8 @@ def clean(sentence: str) -> str:
     body = sentence.strip()
     # "유리야, 내일…", "응, 유리야. …"처럼 쉼표나 부호로 떨어진 것만 부르는 말로 본다
     body = re.sub(rf"^(?:{names})\s*[,!~]+\s*", "", body)
+    # 부르기만 한 문장("유리야.")도 뺀다. "동생."처럼 물음에 답한 말일 수 있는 것은 둔다
+    body = re.sub(rf"^(?:{_hailing()})\s*[.?…]+\s*", "", body)
     body = re.sub(rf",\s*(?:{names})\s*(?=[,.!?~…]|$)", "", body)
     body = _ENGLISH.sub("", _YOU.sub("", body))
     return lead + body if body.strip(" ,.!?~…") else ""
@@ -77,7 +87,7 @@ class Filter:
 
 
 # 덕배를 부르는 말. '형'만으로는 친형 이야기일 수 있어 쉼표로 떨어진 것만 뺀다
-_HEY = re.compile(r"^\s*(?:덕배\s?(?:형|야)\s*[,.!?~]*\s*|형\s*[,.!?~]+\s*)+")
+_HEY = re.compile(r"^\s*(?:덕배\s?(?:형|야)(?![가-힣])\s*[,.!?~]*\s*|형\s*[,.!?~]+\s*)+")
 _HEY_END = re.compile(r"(?:\s*,\s*형|\s*,?\s*덕배\s?형)\s*(?=[.!?~]*$)")
 
 

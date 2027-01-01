@@ -14,14 +14,18 @@ create table if not exists messages (
   id integer primary key, role text not null, text text not null, spoken integer not null default 0,
   cards text not null default '[]', created text not null);
 create table if not exists feedback (
-  message_id integer primary key, kind text not null, correct text not null default '', question text not null, answer text not null, created text not null);
+  message_id integer primary key, kind text not null, correct text not null default '', question text not null, answer text not null, created text not null,
+  question_id integer not null default 0);
 create table if not exists settings (name text primary key, value text not null);
 create table if not exists reminders (
-  id integer primary key, text text not null, at text not null, repeat text not null default '', done integer not null default 0);
+  id integer primary key, text text not null, at text not null, repeat text not null default '', done integer not null default 0,
+  first text not null default '');
 create table if not exists sent (key text primary key, at text not null);
 create table if not exists devices (endpoint text primary key, p256dh text not null, auth text not null, seen text not null);
 create table if not exists cache (name text primary key, value text not null, at text not null);
 """
+# 이미 만든 DB에 나중에 더한 칸
+ADDED = (("reminders", "first text not null default ''"), ("feedback", "question_id integer not null default 0"))
 _lock = threading.RLock()
 
 
@@ -34,6 +38,9 @@ def db():
         con.row_factory = sqlite3.Row
         try:
             con.executescript(SCHEMA)
+            for name, column in ADDED:
+                if column.split()[0] not in {r["name"] for r in con.execute(f"pragma table_info({name})")}:
+                    con.execute(f"alter table {name} add column {column}")
             with con:
                 yield con
         finally:
@@ -75,7 +82,7 @@ def messages(before: int = 0, query: str = "", limit: int = 40) -> list[dict]:
 
 def delete_message(message_id: int) -> bool:
     with db() as con:
-        con.execute("delete from feedback where message_id = ?", (message_id,))
+        con.execute("delete from feedback where message_id = ? or question_id = ?", (message_id, message_id))
         return con.execute("delete from messages where id = ?", (message_id,)).rowcount > 0
 
 
@@ -85,10 +92,12 @@ def add_feedback(message_id: int, kind: str, correct: str) -> bool:
         answer = con.execute("select * from messages where id = ? and role = 'assistant'", (message_id,)).fetchone()
         if not answer:
             return False
-        asked = con.execute("select text from messages where id < ? and role = 'user' order by id desc limit 1", (message_id,)).fetchone()
+        asked = con.execute(
+            "select id, text from messages where id < ? and role = 'user' order by id desc limit 1", (message_id,)
+        ).fetchone()
         con.execute(
-            "insert or replace into feedback values (?, ?, ?, ?, ?, ?)",
-            (message_id, kind, correct, asked["text"] if asked else "", answer["text"], stamp()),
+            "insert or replace into feedback values (?, ?, ?, ?, ?, ?, ?)",
+            (message_id, kind, correct, asked["text"] if asked else "", answer["text"], stamp(), asked["id"] if asked else 0),
         )
         return True
 

@@ -6,7 +6,8 @@ ROOT=$PWD
 NAME=io.github.deokbae.server
 PLIST=$HOME/Library/LaunchAgents/$NAME.plist
 LOG=$HOME/Library/Logs/deokbae.log
-PORT=${DEOKBAE_PORT:-8790}
+# 서버와 같은 순서(환경변수 → .env → 기본값)로 포트를 정한다
+PORT=$(cd server && venv/bin/python -c "from deokbae import config; print(config.PORT)" 2>/dev/null || echo 8790)
 HTTPS=${DEOKBAE_HTTPS_PORT:-8443}
 TAILSCALE=$(command -v tailscale || echo /Applications/Tailscale.app/Contents/MacOS/Tailscale)
 
@@ -27,13 +28,15 @@ case "${1:-help}" in
   start) # 맥을 켤 때마다 저절로 켜지게 등록하고, 내 기기에서만 보이는 주소를 연다
     mkdir -p "$(dirname "$PLIST")"
     python3 - "$PLIST" "$NAME" "$ROOT" "$LOG" <<'PY'
-import plistlib, sys
+import os, plistlib, sys
 path, name, root, log = sys.argv[1:]
 with open(path, "wb") as f:
     plistlib.dump({
         "Label": name,
         "ProgramArguments": [f"{root}/server/venv/bin/python", "-m", "deokbae"],
         "WorkingDirectory": f"{root}/server",
+        # 경로를 바꿔 켰으면 등록한 서버도 같은 곳을 쓴다 (비밀값은 넘기지 않는다)
+        "EnvironmentVariables": {k: os.environ[k] for k in ("DEOKBAE_DATA", "DEOKBAE_VAULT", "DEOKBAE_BACKUP", "DEOKBAE_PORT") if os.environ.get(k)},
         "RunAtLoad": True,
         "KeepAlive": True,
         "StandardOutPath": log,

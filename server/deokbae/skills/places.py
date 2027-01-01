@@ -94,7 +94,7 @@ async def find_nearby(what: str, place: str = "") -> Answer:
     elif here:
         center, label = here, "지금 있는 곳 근처"
     else:
-        return Answer(say="지금 위치를 알아야 찾을 수 있어.", cards=[{"kind": "locate", "title": "지금 위치로 찾기"}])
+        return Answer(say="어디 근처에서 찾을지 동네 이름을 말해 줘.")
     map_ = f"https://map.kakao.com/link/search/{quote(f'{place} {what}'.strip())}"
     if not _key():
         return Answer(
@@ -147,6 +147,9 @@ async def find_way(to: str, start: str = "", by: str = "차") -> Answer:
         "title": f"{goal['name']}까지 {'대중교통으로' if mode == '대중교통' else {'차': '차로', '걷기': '걸어서', '자전거': '자전거로'}[mode]}",
         "url": url,
     }
+    if begin and not origin:
+        # 지금 위치의 좌표는 이번에만 쓰고 대화 기록에는 남기지 않는다
+        card["kept_url"] = f"https://map.kakao.com/link/to/{end}"
     if not begin:
         return Answer(say=f"{goal['name']} 가는 길을 지도에 열어 줄게.", cards=[card])
     straight = distance((begin[1], begin[2]), (goal["lat"], goal["lon"]))

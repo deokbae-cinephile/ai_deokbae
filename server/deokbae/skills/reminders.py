@@ -1,6 +1,6 @@
 """짧은 알림: 정한 시각에 푸시를 보낸다"""
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from .. import dates, store
 from .registry import Answer, SkillError, at, clock, day, josa, skill
@@ -18,7 +18,8 @@ def add(text: str, when: datetime, repeat: str = "") -> int:
         raise SkillError("알림이 너무 많아. 먼저 정리해 줘.")
     with store.db() as con:
         cur = con.execute(
-            "insert into reminders (text, at, repeat) values (?, ?, ?)", (text[:200], when.isoformat(timespec="minutes"), repeat)
+            "insert into reminders (text, at, repeat, first) values (?, ?, ?, ?)",
+            (text[:200], when.isoformat(timespec="minutes"), repeat, when.date().isoformat()),
         )
         return int(cur.lastrowid or 0)
 
@@ -43,16 +44,21 @@ def snooze(reminder_id: int, minutes: int = 10) -> bool:
 
 
 def advance(row: dict) -> None:
-    """보낸 알림을 끝내거나 다음 차례로 넘긴다"""
+    """보낸 알림을 끝내거나 다음 차례로 넘긴다. 보내는 사이에 다시 예약했으면 새 예약을 둔다"""
     with store.db() as con:
+        now = con.execute("select at, done from reminders where id = ?", (row["id"],)).fetchone()
+        if not now or now["done"] or now["at"] != row["at"]:
+            return
         if not row["repeat"]:
             con.execute("update reminders set done = 1 where id = ?", (row["id"],))
             return
         was, today = datetime.fromisoformat(row["at"]), store.now()
+        # 31일에 시작한 매월 알림이 2월을 지나며 28일로 굳지 않게, 처음 날짜를 기준으로 센다
+        first = date.fromisoformat(row["first"]) if row["first"] else was.date()
         following = next(
             (
                 d
-                for d in dates.repeated(was.date(), row["repeat"], was.date(), today.date() + timedelta(days=400))
+                for d in dates.repeated(first, row["repeat"], was.date(), today.date() + timedelta(days=400))
                 if datetime.combine(d, was.time()) > max(was, today)
             ),
             None,

@@ -74,7 +74,10 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    private fun load() = web.loadUrl(BuildConfig.URL + if (listenSoon) "/#listen" else "/")
+    private fun load() = web.loadUrl(address())
+
+    /** 위젯으로 열었으면 맥에 다시 연결된 뒤에도 바로 듣는다 */
+    private fun address() = BuildConfig.URL + if (listenSoon) "/#listen" else "/"
 
     /** 앱이 위젯을 몰래 올릴 수는 없어, 처음 한 번 확인 창을 띄운다 */
     private fun offerWidget() {
@@ -105,7 +108,7 @@ class MainActivity : Activity() {
         private fun offline(view: WebView, request: WebResourceRequest) {
             if (!request.isForMainFrame) return
             failed = true
-            view.loadUrl("file:///android_asset/offline.html#${BuildConfig.URL}/")
+            view.loadUrl("file:///android_asset/offline.html#${address()}")
         }
 
         /** 지도나 링크는 다른 앱에서 연다 */

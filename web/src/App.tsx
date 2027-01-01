@@ -34,6 +34,8 @@ export function App() {
   // 지금 하는 일. 새로 시작하거나 멈추면 앞의 것을 끊는다
   const work = useRef<{ stop: AbortController; finish: AbortController } | null>(null)
   const count = useRef(0)
+  // 마지막으로 보인 확인 카드. "응"은 이 카드에 대한 대답이다
+  const shown = useRef('')
 
   useEffect(() => {
     if (!canvas.current) return
@@ -91,7 +93,7 @@ export function App() {
     let key = ''
     let asksBack = false
     try {
-      for await (const event of api.chat(text, spoken, mine.stop.signal)) {
+      for await (const event of api.chat(text, spoken, shown.current, mine.stop.signal)) {
         if (mine.stop.signal.aborted) return
         if (event.type === 'user') {
           add({ role: 'user', text: event.text, cards: [] })
@@ -99,7 +101,10 @@ export function App() {
         } else if (event.type === 'delta') {
           setLines((all) => all.map((l) => (l.key === key ? { ...l, text: l.text + event.text } : l)))
         } else if (event.type === 'card' || event.type === 'memory') {
-          asksBack ||= event.card.kind === 'confirm'
+          if (event.card.kind === 'confirm') {
+            asksBack = true
+            shown.current = event.card.id ?? ''
+          }
           setLines((all) => all.map((l) => (l.key === key ? { ...l, cards: [...l.cards, event.card] } : l)))
         } else if (event.type === 'audio') {
           player.add(event.wav, () => setMood('speak'))
@@ -148,13 +153,14 @@ export function App() {
   }
 
   async function confirm(card: api.Card) {
-    begin()
+    const mine = begin()
     setMood('think')
     try {
       add(await api.confirm(card))
-      setMood('done')
+      // 그 사이 다른 일을 시작했으면 그 일의 상태를 건드리지 않는다
+      if (work.current === mine && !mine.stop.signal.aborted) setMood('done')
     } catch (e) {
-      failed(e)
+      if (work.current === mine) failed(e)
     }
   }
 

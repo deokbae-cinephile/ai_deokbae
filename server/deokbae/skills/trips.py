@@ -36,6 +36,9 @@ async def upcoming(days: int = 60) -> tuple[list[dict], str]:
     """오늘부터의 출조 일정과 받은 시각. 받지 못하면 마지막으로 받은 것"""
     if not ready():
         return [], ""
+    # 비밀번호를 암호화하지 않은 길로 보내지 않는다
+    if not os.environ["NGMG_URL"].startswith("https://"):
+        raise SkillError("출조 일정 주소(NGMG_URL)가 https가 아니라 연결하지 않았어.")
     today = store.now().date()
     saved = store.cached("trips")
     if not saved or store.now() - datetime.fromisoformat(saved[1]) > FRESH:

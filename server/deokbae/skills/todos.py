@@ -109,5 +109,6 @@ def finish_todo(text: str) -> Answer:
             say="비슷한 일이 여러 개야. 화면에서 끝낸 것을 눌러 줘.",
             cards=[{"kind": "todos", "title": "끝낸 일 고르기", "items": found}],
         )
-    mark(found[0]["line"], True)
+    if not mark(found[0]["line"], True):
+        return Answer(say="그 사이 목록이 바뀌었어. 다시 말해 줘.", cards=[card()])
     return Answer(say=f"{josa(found[0]['text'], '을', '를')} 끝냈다고 표시했어.", cards=[card()] if len(items) > 1 else [])

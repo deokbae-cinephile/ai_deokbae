@@ -25,6 +25,7 @@ export class Player {
       const buffer = await sound.catch(() => null)
       if (!buffer || turn !== this.turn) return
       await context.resume()
+      if (turn !== this.turn) return // 재개를 기다리는 사이에 멈췄다
       await new Promise<void>((resolve) => {
         const source = context.createBufferSource()
         source.buffer = buffer

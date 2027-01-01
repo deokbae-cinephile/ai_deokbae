@@ -21,7 +21,7 @@ def entries(days: int = 31) -> list[dict]:
         lines = vault.read(vault.monthly("건강", month))
         for i, row in vault.table(lines):
             on = vault.parse_date(row.get("날짜", ""))
-            if on and on >= start:
+            if on and start <= on <= today:
                 found.append(
                     {
                         "date": on.isoformat(),

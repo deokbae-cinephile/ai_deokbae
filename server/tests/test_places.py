@@ -1,9 +1,7 @@
-import subprocess
 from urllib.parse import unquote
 
 import pytest
 
-from deokbae import config
 from deokbae.skills import places, run, weather
 
 
@@ -36,10 +34,10 @@ def map_(monkeypatch):
     return asked
 
 
-async def test_위치를_모르면_먼저_위치를_받는다(say, model, map_):
+async def test_위치를_모르면_동네_이름을_묻는다(say, model, map_):
     model.script.append(("find_nearby", {"what": "맛집"}))
-    said = await say("근처 맛집 알려 줘")
-    assert said.cards[0]["kind"] == "locate" and map_ == []
+    said = await say("근처 맛집")
+    assert "동네 이름" in said.text and said.cards == []
 
 
 async def test_키가_없으면_지도를_열어_준다(map_, monkeypatch):
@@ -63,27 +61,9 @@ async def test_키가_있으면_가까운_곳과_걸리는_시간을_말한다(m
     assert "/link/by/car/내 위치,34.745,127.735/별빛횟집,34.746,127.735" in unquote(way.cards[0]["url"])
 
 
-async def test_휴대폰_위치는_약_100m로_줄여_쓰고_기록에_남기지_않는다(client, model):
-    model.script.append("네.")
-    client.post("/api/chat", json={"text": "안녕", "lat": 37.123456, "lon": 127.654321})
-    assert "37.12" not in str(client.get("/api/messages").json())
-
-
-async def test_저장소의_최근_작업을_읽는다(monkeypatch):
-    folder = config.ROOT / "작업"
-    repo = folder / "Sample-App"
-    repo.mkdir(parents=True)
-
-    def git(*args):
-        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=repo, check=True, capture_output=True)
-
-    git("init", "-b", "main")
-    (repo / "CHANGELOG.md").write_text("# Changelog\n\n## 1.1.0\n\n- 로그인 추가\n\n## 1.0.0\n\n- 처음\n")
-    git("add", ".")
-    git("commit", "-m", "feat: 로그인 추가")
-    (repo / "새 파일.txt").write_text("x")
-    monkeypatch.setenv("DEOKBAE_REPOS", str(folder))
-    found = await run("project_status", {"project": "sample app"})
-    assert "feat: 로그인 추가" in found.data and "커밋하지 않은 파일 1개" in found.data and "1.0.0" not in found.data
-    assert found.cards[0]["items"][0]["name"] == "Sample-App"
-    assert "찾지 못했어" in (await run("project_status", {"project": "없는 것"})).say
+async def test_휴대폰_위치는_약_100m로_줄여_쓰고_기록에_남기지_않는다(client, model, map_):
+    model.script.append(("find_way", {"to": "별빛횟집"}))
+    lines = client.post("/api/chat", json={"text": "별빛횟집 어떻게 가", "lat": 37.123456, "lon": 127.654321}).text
+    assert "37.123,127.654" in lines and "37.1234" not in lines
+    kept = str(client.get("/api/messages").json())
+    assert "별빛횟집" in kept and "37.12" not in kept

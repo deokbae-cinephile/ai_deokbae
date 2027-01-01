@@ -138,6 +138,10 @@ class Talker:
                 raise
             return out.read_bytes()
 
+    async def _try(self, text: str) -> bytes | None:
+        # 차례를 기다리는 사이에 앞 문장에서 켜지 못했을 수 있다
+        return None if self.broken else await self._job(text)
+
     async def _alone(self, work) -> bytes | None:
         """한 번에 하나만 맡긴다. 중간에 멈춰도 도우미의 답까지는 받아 순서가 밀리지 않게 한다"""
         async with self.lock:
@@ -155,7 +159,7 @@ class Talker:
         if self.broken:
             return None
         try:
-            return await self._alone(lambda: self._job(text))
+            return await self._alone(lambda: self._try(text))
         except (OSError, ValueError, TimeoutError, VoiceError) as e:
             log.warning("덕배 목소리를 쓰지 못해 맥 내장 목소리로 읽어요: %s", e or type(e).__name__)
             return None

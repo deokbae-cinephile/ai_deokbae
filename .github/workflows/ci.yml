@@ -38,7 +38,9 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          if git diff --name-only "$BASE" HEAD | grep -qvE '\.md$'; then echo "code=true" >> "$GITHUB_OUTPUT"; else echo "code=false" >> "$GITHUB_OUTPUT"; fi
+          # 견줄 커밋이 없으면(강제 푸시 등) 모두 검사한다
+          files=$(git diff --name-only "$BASE" HEAD) || files=모름
+          if echo "$files" | grep -qvE '\.md$'; then echo "code=true" >> "$GITHUB_OUTPUT"; else echo "code=false" >> "$GITHUB_OUTPUT"; fi
 
   server:
     name: 서버

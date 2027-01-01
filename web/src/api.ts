@@ -21,7 +21,15 @@ const Item = z.looseObject({
   time: text,
   due: text,
   url: text,
+  line: text,
+  date: text,
+  value: text,
+  memo: text,
+  amount: z.number().nullish(),
+  place: text,
+  done: z.boolean().optional(),
 })
+export type Item = z.infer<typeof Item>
 const Card = z.looseObject({
   kind: z.string(),
   title: z.string(),
@@ -30,6 +38,8 @@ const Card = z.looseObject({
   url: text,
   action: text,
   args: z.record(z.string(), z.string()).optional(),
+  id: text,
+  removable: z.boolean().optional(),
   items: z.array(Item).optional(),
   sky: text,
   low: z.number().nullish(),
@@ -92,14 +102,23 @@ export async function listen(wav: Blob, signal: AbortSignal): Promise<string> {
 }
 
 export async function confirm(card: Card): Promise<Message> {
-  const response = await call('/api/confirm', post({ action: card.action, args: card.args }))
+  const response = await call('/api/confirm', post({ action: card.action, args: card.args, id: card.id ?? '' }))
   const said = z.object({ id: z.number(), text: z.string(), cards: z.array(Card) }).parse(await response.json())
   return { ...said, role: 'assistant' }
 }
 
+/** 목록에서 고른 것을 지우거나 끝낸다 */
+export const remove = async (kind: string, line: string) => void (await call(`/api/remove/${kind}`, post({ line })))
+export const finish = async (line: string, done = true) => void (await call('/api/todos/mark', post({ line, done })))
+
 /** 답이 한 줄씩 오는 대로 내놓는다 */
-export async function* chat(ask: string, spoken: boolean, signal: AbortSignal): AsyncGenerator<ChatEvent> {
-  const { body } = await call('/api/chat', post({ text: ask, spoken }, signal))
+export async function* chat(
+  ask: string,
+  spoken: boolean,
+  card: string,
+  signal: AbortSignal,
+): AsyncGenerator<ChatEvent> {
+  const { body } = await call('/api/chat', post({ text: ask, spoken, card }, signal))
   if (!body) return
   const reader = body.pipeThrough(new TextDecoderStream()).getReader()
   let rest = ''

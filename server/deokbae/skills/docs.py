@@ -43,7 +43,7 @@ _JOSA = re.compile(r"(으로|에서|에게|한테|까지|부터|이랑|하고|�
 def _chunks(name: str, text: str) -> list[dict]:
     """제목마다, 길면 문단마다 나눈다"""
     text = re.sub(r"\A---\n.*?\n---\n", "", text, flags=re.S)
-    out, title, buf = [], "", []
+    out, title, buf, size = [], "", [], 0
 
     def flush():
         body = "\n".join(buf).strip()
@@ -54,11 +54,13 @@ def _chunks(name: str, text: str) -> list[dict]:
     for line in text.splitlines():
         if line.startswith("#"):
             flush()
-            title = line.lstrip("# ").strip()
-        elif not line.strip() and sum(map(len, buf)) > 600:
+            title, size = line.lstrip("# ").strip(), 0
+        elif not line.strip() and size > 600:
             flush()
+            size = 0
         else:
             buf.append(line)
+            size += len(line)
     flush()
     return out
 
@@ -69,6 +71,10 @@ def _load() -> list[dict]:
     for path in sorted(config.VAULT_DIR.rglob("*.md")):
         relative = path.relative_to(config.VAULT_DIR)
         if path.name in SKIP or any(p.startswith(".") for p in relative.parts):
+            continue
+        # 링크가 보관함 밖이나 숨긴 문서를 가리키면 읽지 않는다
+        real = vault.inside(str(relative))
+        if not real or real.name in SKIP:
             continue
         key = str(path)
         seen.add(key)

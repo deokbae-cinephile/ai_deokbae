@@ -60,20 +60,39 @@ def _cells(line: str) -> list[str]:
     return [c.strip() for c in line.strip().strip("|").split("|")]
 
 
+def _span(lines: list[str], title: str) -> tuple[int, int] | None:
+    """제목 아래 첫 표의 줄 범위. title이 비면 문서의 첫 표"""
+    start = 0
+    if title:
+        head = _heading(lines, title)
+        if head is None:
+            return None
+        start = head + 1
+    for i in range(start, len(lines)):
+        if title and lines[i].startswith("#"):
+            return None
+        if lines[i].lstrip().startswith("|"):
+            end = next((n for n in range(i, len(lines)) if not lines[n].lstrip().startswith("|")), len(lines))
+            return i, end
+    return None
+
+
+def _heading(lines: list[str], title: str) -> int | None:
+    return next((i for i, line in enumerate(lines) if line.startswith("#") and line.lstrip("# ").strip() == title), None)
+
+
 def table(lines: list[str], title: str = "") -> list[tuple[int, dict[str, str]]]:
-    """제목 아래 표의 (줄 번호, 칸 이름 → 값). title이 비면 문서의 첫 표"""
-    rows, names, here = [], None, not title
-    for i, line in enumerate(lines):
-        if line.startswith("#") and title:
-            here, names = line.lstrip("# ").strip() == title, None
-        if not here or not line.lstrip().startswith("|"):
-            continue
-        cells = _cells(line)
-        if names is None:
-            names = cells
-        elif not all(re.fullmatch(r":?-+:?", c) for c in cells):
-            rows.append((i, dict(zip(names, cells + [""] * len(names), strict=False))))
-    return rows
+    """표의 (줄 번호, 칸 이름 → 값)"""
+    span = _span(lines, title)
+    if not span:
+        return []
+    names = _cells(lines[span[0]])
+    rows = ((i, _cells(lines[i])) for i in range(span[0] + 1, span[1]))
+    return [
+        (i, dict(zip(names, cells + [""] * len(names), strict=False)))
+        for i, cells in rows
+        if not all(re.fullmatch(r":?-+:?", c) for c in cells)
+    ]
 
 
 def add_row(path: Path, title: str, names: list[str], values: list[object], start: list[str]) -> None:
@@ -81,18 +100,16 @@ def add_row(path: Path, title: str, names: list[str], values: list[object], star
     with _lock:
         lines = read(path) or list(start)
         row = "| " + " | ".join(cell(v) for v in values) + " |"
-        head = (
-            next((i for i, line in enumerate(lines) if line.startswith("#") and line.lstrip("# ").strip() == title), None) if title else 0
-        )
-        if head is None:
-            lines += ["", f"## {title}"]
-            head = len(lines) - 1
-        end = next((i for i in range(head + 1, len(lines)) if title and lines[i].startswith("#")), len(lines))
-        pipes = [i for i in range(head, end) if lines[i].lstrip().startswith("|")]
-        if pipes:
-            lines.insert(pipes[-1] + 1, row)
+        if span := _span(lines, title):
+            lines.insert(span[1], row)
         else:
-            lines[head + 1 : head + 1] = ["| " + " | ".join(names) + " |", "|" + "---|" * len(names), row]
+            new = ["| " + " | ".join(names) + " |", "|" + "---|" * len(names), row]
+            head = _heading(lines, title) if title else None
+            if head is not None:
+                lines[head + 1 : head + 1] = new
+            else:
+                # 머리말(front matter)과 본문 뒤에 만든다
+                lines += [*([""] if lines and lines[-1].strip() else []), *([f"## {title}"] if title else []), *new]
         write(path, lines)
 
 

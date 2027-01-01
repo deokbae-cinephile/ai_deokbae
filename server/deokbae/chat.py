@@ -4,11 +4,12 @@ import asyncio
 import base64
 import json
 import re
+import uuid
 from collections.abc import AsyncIterator
 from datetime import datetime, timedelta
 
 from . import dates, llm, manner, skills, store, vault, voice, words
-from .skills import dev, memory, places, schedule, web
+from .skills import memory, places, schedule, web
 
 ROUNDS = 3
 _YES = re.compile(r"(응|네|예|어|그래|맞아|맞아요|좋아|좋아요|ㅇㅇ|오케이|확인|저장|등록|해줘|해주세요|부탁해)+")
@@ -38,14 +39,12 @@ def context(spoken: bool) -> str:
     now = store.now()
     known = "; ".join(m["text"] for m in memory.everything()[-40:])
     names = ", ".join(list(vault.words())[:60])
-    projects = ", ".join(list(dev.repos())[:40])
     return "\n".join(
         x
         for x in (
             f"[지금: {now:%Y-%m-%d} {dates.WEEKDAYS[now.weekday()]}요일 {now:%H:%M}]",
             f"[사용자에 대해 아는 것: {known}]" if known else "",
             f"[자주 쓰는 이름. 잘못 받아썼을 수 있으니 비슷하면 이것으로 본다: {names}]" if names else "",
-            f"[개발 저장소: {projects}]" if projects else "",
             "[소리로 읽을 답이다. 두 문장 안으로 요점만 말한다]" if spoken else "[세 문장 안으로 짧게. 자세히 물으면 더 길게 답해도 된다]",
         )
         if x
@@ -114,6 +113,23 @@ async def confirm(action: str, args: dict) -> skills.Answer:
     return skills.Answer(say=f"{name}, 저장했어.", cards=[schedule.card(events, "저장한 일정")] if events else [])
 
 
+_confirmed: dict[str, skills.Answer] = {}
+_confirming = asyncio.Lock()
+
+
+async def once(card_id: str, action: str, args: dict) -> skills.Answer:
+    """같은 카드는 단추를 두 번 누르거나 다시 보내도 한 번만 한다"""
+    async with _confirming:
+        if card_id not in _confirmed:
+            done = await confirm(action, args)
+            if not card_id:
+                return done
+            _confirmed[card_id] = done
+            if len(_confirmed) > 50:
+                del _confirmed[next(iter(_confirmed))]
+        return _confirmed[card_id]
+
+
 def forget_pending() -> None:
     global _pending
     _pending = None
@@ -130,7 +146,9 @@ def _short(text: str) -> str:
     return re.sub(r"[\s.,!?~]", "", manner.without_call(text))
 
 
-async def respond(text: str, spoken: bool = False, image: str = "", where: tuple[float, float] | None = None) -> AsyncIterator[dict]:
+async def respond(
+    text: str, spoken: bool = False, image: str = "", where: tuple[float, float] | None = None, card_id: str = ""
+) -> AsyncIterator[dict]:
     """대답을 조각으로 낸다: user, delta, card, audio, notice, done, memory"""
     global _pending
     text = words.fix(text.strip(), vault.words()) if spoken else text.strip()
@@ -143,6 +161,9 @@ async def respond(text: str, spoken: bool = False, image: str = "", where: tuple
     said, cards = "", []
     talking = manner.Filter()
     waiting, _pending = _pending, None
+    # 다른 화면에서 물은 것을 이 화면의 "응"으로 확정하지 않는다
+    if waiting and card_id and waiting["id"] != card_id:
+        waiting = None
     web.asked.set(text)
     # 약 100m로 줄여, 정확한 위치를 밖으로 보내지 않는다
     places.position.set((round(where[0], 3), round(where[1], 3)) if where else None)
@@ -151,9 +172,11 @@ async def respond(text: str, spoken: bool = False, image: str = "", where: tuple
         nonlocal said
         global _pending
         for card in result.cards:
-            cards.append(card)
             if card["kind"] == "confirm":
+                card["id"] = uuid.uuid4().hex
                 _pending = card
+            kept = card.pop("kept_url", "")
+            cards.append({**card, "url": kept} if kept else card)
             yield {"type": "card", "card": card}
         if result.say:
             piece = (" " if said else "") + result.say
@@ -169,7 +192,7 @@ async def respond(text: str, spoken: bool = False, image: str = "", where: tuple
                 yield event
             done = True
         elif waiting and _YES.fullmatch(_short(text)):
-            result = await confirm(waiting["action"], waiting["args"])
+            result = await once(waiting["id"], waiting["action"], waiting["args"])
             async for event in answer(result):
                 yield event
             if result.data:
@@ -243,8 +266,12 @@ async def respond(text: str, spoken: bool = False, image: str = "", where: tuple
         raise
     speaker.finish()
     message_id = store.add_message("assistant", said.strip(), spoken, cards)
-    async for event in speaker.ready(wait=True):
-        yield event
+    try:
+        async for event in speaker.ready(wait=True):
+            yield event
+    finally:
+        # 듣다가 나가면 아직 만들지 않은 소리는 그만 만든다
+        speaker.stop()
     yield {"type": "done", "id": message_id}
     async for event in learn(text, said):
         yield event

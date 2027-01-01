@@ -95,3 +95,26 @@ test('글로도 말할 수 있다', async () => {
   expect(await screen.findByText('내일 오후 3시에 치과 있어.')).toBeVisible()
   expect(heard).not.toHaveBeenCalled()
 })
+
+test('여러 개 가운데 고르라고 하면 눌러서 끝낼 수 있다', async () => {
+  const items = [
+    { text: '우유 사기', line: '- [ ] 우유 사기' },
+    { text: '우유 배달 끊기', line: '- [ ] 우유 배달 끊기' },
+  ]
+  answers['/api/messages'] = () =>
+    json([{ id: 1, role: 'assistant', text: '골라 줘.', cards: [{ kind: 'todos', title: '끝낸 일 고르기', items }] }])
+  answers['/api/todos/mark'] = () => json({ ok: true })
+  render(<App />)
+  await userEvent.click(await screen.findByRole('button', { name: '우유 사기 끝냄' }))
+  expect(await screen.findByText('했어')).toBeVisible()
+  const [, init] = vi.mocked(fetch).mock.calls.find(([path]) => path === '/api/todos/mark') ?? []
+  expect(init?.body).toBe(JSON.stringify({ line: '- [ ] 우유 사기', done: true }))
+})
+
+test('기록 카드에 날짜와 값을 적는다', async () => {
+  const items = [{ date: '2027-01-01', name: '걷기', value: '30분' }]
+  answers['/api/messages'] = () =>
+    json([{ id: 1, role: 'assistant', text: '봐.', cards: [{ kind: 'health', title: '건강', items }] }])
+  render(<App />)
+  expect(await screen.findByText('2027-01-01 걷기 30분')).toBeVisible()
+})

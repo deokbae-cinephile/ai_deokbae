@@ -36,7 +36,8 @@ class TodayWidget : AppWidgetProvider() {
     companion object {
         private fun saved(context: Context) = context.getSharedPreferences("widget", Context.MODE_PRIVATE)
 
-        /** 맥에서 오늘을 받아 그린다. 맥이 꺼져 있으면 마지막으로 받은 것을 둔다 */
+        /** 맥에서 오늘을 받아 그린다. 맥이 꺼져 있으면 마지막으로 받은 것을 둔다. 먼저 물은 답이 나중 것을 덮지 않게 한 번에 하나씩 한다 */
+        @Synchronized
         fun refresh(context: Context) {
             val connection = URL("${BuildConfig.URL}/api/today").openConnection() as HttpURLConnection
             try {

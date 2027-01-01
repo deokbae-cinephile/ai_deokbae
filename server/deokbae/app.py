@@ -6,6 +6,7 @@ import json
 import logging
 import mimetypes
 import re
+import threading
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from typing import Literal
@@ -79,6 +80,8 @@ class Ask(BaseModel):
     image: str = Field("", max_length=MAX_IMAGE * 4 // 3 + 100)
     lat: float | None = Field(None, ge=-90, le=90)
     lon: float | None = Field(None, ge=-180, le=180)
+    # 화면에 마지막으로 보인 확인 카드
+    card: str = Field("", max_length=64)
 
 
 @app.post("/api/chat")
@@ -93,7 +96,7 @@ async def talk(ask: Ask):
     where = (ask.lat, ask.lon) if ask.lat is not None and ask.lon is not None else None
 
     async def lines():
-        async for event in chat.respond(ask.text, ask.spoken, ask.image, where):
+        async for event in chat.respond(ask.text, ask.spoken, ask.image, where, ask.card):
             yield json.dumps(event, ensure_ascii=False) + "\n"
 
     return StreamingResponse(lines(), media_type="application/x-ndjson", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
@@ -102,13 +105,14 @@ async def talk(ask: Ask):
 class Confirm(BaseModel):
     action: Literal["event", "anniversary", "remove", "web"]
     args: dict[str, str]
+    id: str = Field("", max_length=64)
 
 
 @app.post("/api/confirm")
 async def confirm(given: Confirm):
     """화면의 '저장' 단추. 말로 '응'이라고 한 것과 같다"""
     chat.forget_pending()
-    answer = await chat.confirm(given.action, given.args)
+    answer = await chat.once(given.id, given.action, given.args)
     text = answer.say or await chat.write_up(answer.data)
     message_id = store.add_message("assistant", text, cards=answer.cards)
     return {"id": message_id, "text": text, "cards": answer.cards}
@@ -264,8 +268,17 @@ class Share(BaseModel):
     images: list[str] = Field([], max_length=5)
 
 
+_sharing = threading.Lock()
+
+
 @app.post("/api/share")
 def share(given: Share):
+    # 같은 것을 동시에 두 번 보내도 한 번만 저장한다
+    with _sharing:
+        return _share(given)
+
+
+def _share(given: Share):
     key = f"share:{given.id}"
     if jobs.was_sent(key):
         return {"ok": True}
@@ -279,7 +292,9 @@ def share(given: Share):
     if not (text or given.url or pictures):
         raise HTTPException(422, "저장할 내용이 없어.")
     if given.kind == "todo":
-        todos.add(text)
+        if not (text or given.url):
+            raise HTTPException(422, "할 일을 적어 줘.")
+        todos.add(text or given.url)
         jobs.mark(key)
         return {"ok": True}
     names = []

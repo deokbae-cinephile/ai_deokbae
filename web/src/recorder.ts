@@ -68,8 +68,13 @@ export async function record(signal: AbortSignal, finish: AbortSignal): Promise<
     const parts: Float32Array[] = []
     const ears = new Endpoint()
     const spoke = await new Promise<boolean>((resolve, reject) => {
-      signal.addEventListener('abort', () => reject(signal.reason), { once: true })
-      finish.addEventListener('abort', () => resolve(parts.length > 0), { once: true })
+      const stop = () => reject(signal.reason)
+      const end = () => resolve(ears.heard)
+      signal.addEventListener('abort', stop, { once: true })
+      finish.addEventListener('abort', end, { once: true })
+      // 마이크를 준비하는 사이에 누른 것도 놓치지 않는다
+      if (signal.aborted) stop()
+      if (finish.aborted) end()
       node.port.onmessage = ({ data }: MessageEvent<Float32Array>) => {
         parts.push(data)
         const rms = Math.sqrt(data.reduce((s, v) => s + v * v, 0) / data.length)

@@ -52,7 +52,8 @@ async def schedule_alerts(now: datetime) -> None:
             continue
         # 전날 것을 놓치고 당일이 됐으면 겹쳐 울리지 않게 마지막 것만 보낸다
         ahead, planned = due[-1]
-        key = f"event:{event['name']}:{event['date']}:"
+        # 같은 날 이름이 같은 일정도 시각이 다르면 따로 알린다
+        key = f"event:{event['name']}:{event['date']}:{event['time']}:"
         when = f"{dates.spoken(event['date'], today)} {dates.spoken_time(event['time'])}".strip()
         body = when + (f" · {event['memo']}" if event["memo"] else "")
         if not was_sent(f"{key}{ahead}") and await push.send(_title(event["name"], planned, now), body, f"{key}{ahead}", "/?open=schedule"):

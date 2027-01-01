@@ -1,5 +1,6 @@
 """일정과 기념일. 원본은 vault/02_Areas/일정/일정.md"""
 
+import calendar
 import re
 from datetime import date, timedelta
 
@@ -14,9 +15,10 @@ def _start() -> list[str]:
     return [*vault.header("Area", "개인/일정"), "# 일정"]
 
 
-def _month_day(value: str) -> tuple[int, int] | None:
+def _month_day(value: str, lunar: bool = False) -> tuple[int, int] | None:
+    """달력에 있는 월·일만 받는다. 양력 2월 29일과 음력 30일은 그해에 없으면 말일로 본다"""
     m = re.fullmatch(r"(?:\d{4}-)?(\d{1,2})-(\d{1,2})", value.strip())
-    if not m or not (1 <= int(m[1]) <= 12 and 1 <= int(m[2]) <= 31):
+    if not m or not (1 <= int(m[1]) <= 12 and 1 <= int(m[2]) <= (30 if lunar else calendar.monthrange(2024, int(m[1]))[1])):
         return None
     return int(m[1]), int(m[2])
 
@@ -25,7 +27,8 @@ def between(start: date, end: date) -> tuple[list[dict], list[int]]:
     """기간 안의 일정·기념일을 날짜순으로, 그리고 읽지 못한 줄 번호(1부터)"""
     lines, found, bad = vault.read(vault.area("일정")), [], []
     for i, row in vault.table(lines, "기념일"):
-        md, kind = _month_day(row.get("날짜", "")), row.get("달력") or "양력"
+        kind = row.get("달력") or "양력"
+        md = _month_day(row.get("날짜", ""), kind == "음력")
         if not md or not row.get("이름") or kind not in ("양력", "음력"):
             bad.append(i + 1)
             continue
@@ -140,7 +143,7 @@ def add_event(name: str, date: str, time: str = "", repeat: str = "", memo: str 
     today = store.now().date()
     detail = " ".join(x for x in (repeat, dates.spoken(d, today), dates.spoken_time(t), vault.cell(name)) if x)
     if d < today and not repeat:
-        detail += "(지난 날짜예요)"
+        detail += "(지난 날짜야)"
     return _confirm(
         "event",
         {"name": vault.cell(name), "date": d.isoformat(), "time": t, "repeat": repeat, "memo": vault.cell(memo)},
@@ -158,10 +161,10 @@ def add_event(name: str, date: str, time: str = "", repeat: str = "", memo: str 
     memo="덧붙인 말(선택)",
 )
 def add_anniversary(name: str, month_day: str, calendar: str = "양력", memo: str = "") -> Answer:
-    md = _month_day(month_day)
+    kind = "음력" if "음" in calendar else "양력"
+    md = _month_day(month_day, kind == "음력")
     if not md:
         raise SkillError("날짜를 알아듣지 못했어. 몇 월 며칠인지 다시 말해 줘.")
-    kind = "음력" if "음" in calendar else "양력"
     today = store.now().date()
     upcoming = next(iter(sorted(dates.anniversary(*md, kind == "음력", today, today + timedelta(days=400)))), None)
     if not upcoming:
@@ -190,7 +193,8 @@ def save(action: str, args: dict) -> str:
         values = [name, day(str(args.get("date") or "")).isoformat(), clock(str(args.get("time") or "")), repeat, memo]
         vault.add_row(vault.area("일정"), "일정", EVENT, values, _start())
     elif action == "anniversary":
-        md, kind = _month_day(str(args.get("month_day") or "")), args.get("calendar")
+        kind = args.get("calendar")
+        md = _month_day(str(args.get("month_day") or ""), kind == "음력")
         if not md or kind not in ("양력", "음력"):
             raise SkillError("날짜를 알아듣지 못했어.")
         vault.add_row(vault.area("일정"), "기념일", YEARLY, [name, f"{md[0]:02}-{md[1]:02}", kind, memo], _start())
