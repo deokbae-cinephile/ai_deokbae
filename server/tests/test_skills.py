@@ -18,21 +18,21 @@ async def test_음력_생신은_확인을_받은_뒤에만_저장한다(say, mod
     assert "음력 9월 3일" in said.text and "2027년 10월 2일" in said.text and said.cards[0]["kind"] == "confirm"
     assert not vault.area("일정").exists()
     said = await say("응")
-    assert "저장했어요" in said.text and "| 어머니 생신 | 09-03 | 음력 |  |" in text("일정")
+    assert "저장했어" in said.text and "| 어머니 생신 | 09-03 | 음력 |  |" in text("일정")
     assert said.cards[0]["items"][0]["date"] == "2027-10-02"
 
 
 async def test_아니라고_하면_저장하지_않는다(say, model):
     model.script.append(("add_event", {"name": "치과", "date": "2026-12-29", "time": "10:00"}))
     await say("화요일 열 시 치과")
-    assert (await say("아니")).text == "취소했어요."
+    assert (await say("아니")).text == "취소했어."
     # 취소한 뒤의 '응'은 저장이 아니다
     await say("응")
     assert not vault.area("일정").exists()
 
 
 async def test_다른_말을_하면_앞의_확인은_사라진다(say, model):
-    model.script += [("add_event", {"name": "치과", "date": "2026-12-29"}), "네, 맑아요.", "네."]
+    model.script += [("add_event", {"name": "치과", "date": "2026-12-29"}), "네, 맑아.", "네."]
     await say("화요일 치과")
     await say("내일 어때")
     await say("응")
@@ -44,7 +44,7 @@ async def test_일정을_찾아_날짜순으로_말한다():
     schedule.save("event", {"name": "분리수거", "date": "2026-12-03", "time": "20:00", "repeat": "매주"})
     schedule.save("anniversary", {"name": "친구 생일", "month_day": "12-27", "calendar": "양력"})
     found = await run("find_schedule", {"start": "2026-12-26", "end": "2027-01-01"})
-    assert found.say == "3건 있어요. 모레 친구 생일, 12월 29일 화요일 오전 10시 치과, 12월 31일 목요일 오후 8시 분리수거예요."
+    assert found.say == "3건 있어. 모레 친구 생일, 12월 29일 화요일 오전 10시 치과, 12월 31일 목요일 오후 8시 분리수거야."
     assert (await run("find_schedule", {"start": "2026-12-25", "end": "2027-12-25", "name": "친구생일"})).cards[0]["items"][0][
         "left"
     ] == "2일 뒤"
@@ -75,9 +75,9 @@ def test_이름에_표를_깨는_글자가_있어도_한_줄로_적힌다():
 
 
 async def test_할_일을_넣고_말로_끝낸다():
-    assert (await run("add_todo", {"text": "우유 사기", "due": "2026-12-26"})).say == "우유 사기를 할 일에 넣었어요. 내일까지예요."
+    assert (await run("add_todo", {"text": "우유 사기", "due": "2026-12-26"})).say == "우유 사기를 할 일에 넣었어. 내일까지야."
     await run("add_todo", {"text": "책 반납"})
-    assert (await run("finish_todo", {"text": "우유 샀어"})).say == "우유 사기를 끝냈다고 표시했어요."
+    assert (await run("finish_todo", {"text": "우유 샀어"})).say == "우유 사기를 끝냈다고 표시했어."
     assert "- [x] 우유 사기 (기한: 2026-12-26) (끝낸 날: 2026-12-25)" in text("할 일")
     assert [t["text"] for t in todos.open_items()] == ["책 반납"]
 
@@ -146,7 +146,7 @@ async def test_가계부_합계는_코드가_계산한다():
     ):
         await run("add_expense", {"name": name, "amount": amount, "group": group})
     found = await run("sum_expenses", {"group": "식비"})
-    assert found.say == "이번 달 식비는 3건, 모두 27,000원이에요."
+    assert found.say == "이번 달 식비는 3건, 모두 27,000원이야."
     assert (await run("sum_expenses", {})).cards[0]["total"] == 39300
     assert "| 2026-12-25 | 점심 | 식비 | 9000 |" in vault.monthly("가계부", "2026-12").read_text()
 

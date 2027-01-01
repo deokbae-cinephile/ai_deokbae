@@ -43,7 +43,7 @@ async def morning() -> dict:
         missing.append(gone)
     names = [f"{dates.spoken_time(e['time'])} {e['name']}".strip() for e in events]
     names += [f"{dates.spoken_time(t['time'])} {t['place'] or t['name']} 출조".strip() for t in fishing]
-    parts.append(f"오늘은 {_listed(names)} 있어요." if names else "오늘 일정은 없어요.")
+    parts.append(f"오늘은 {_listed(names)} 있어." if names else "오늘 일정은 없어.")
     if events:
         cards.append(schedule.card(events, "오늘 일정"))
     if fishing:
@@ -51,15 +51,15 @@ async def morning() -> dict:
 
     due = [t for t in todos.open_items() if t["due"] and t["due"] <= today.isoformat()]
     if due:
-        parts.append(f"오늘까지 할 일은 {_listed([t['text'] for t in due])} 있어요.")
+        parts.append(f"오늘까지 할 일은 {_listed([t['text'] for t in due])} 있어.")
         cards.append({"kind": "todos", "title": "오늘까지 할 일", "items": due})
 
     soon = [e for e in schedule.between(today + timedelta(days=1), today + timedelta(days=7))[0] if e["yearly"]]
     if soon:
-        parts.append(f"{', '.join(schedule.line(e, today) for e in soon)}도 다가와요.")
+        parts.append(f"{', '.join(schedule.line(e, today) for e in soon)}도 다가와.")
         cards.append(schedule.card(soon, "다가오는 기념일"))
     if missing:
-        parts.append(f"{josa(', '.join(missing), '은', '는')} 받지 못해 뺐어요.")
+        parts.append(f"{josa(', '.join(missing), '은', '는')} 받지 못해 뺐어.")
     return {"title": "아침 브리핑", "text": " ".join(parts), "cards": cards}
 
 
@@ -72,9 +72,9 @@ async def evening() -> dict:
     left = [t for t in everything if not t["done"] and t["due"] and t["due"] <= today.isoformat()]
     parts, cards, missing = [], [], []
     if done:
-        parts.append(f"오늘 {len(done)}가지를 끝냈어요.")
+        parts.append(f"오늘 {len(done)}가지를 끝냈어.")
     if left:
-        parts.append(f"{_listed([t['text'] for t in left])} 남았어요. 내일로 미룰 수 있어요.")
+        parts.append(f"{_listed([t['text'] for t in left])} 남았어. 내일로 미룰 수 있어.")
         cards.append({"kind": "todos", "title": "못 끝낸 일", "items": left, "postpone": tomorrow.isoformat()})
     events, _ = schedule.between(tomorrow, tomorrow)
     fishing, gone = await _trips(tomorrow)
@@ -82,7 +82,7 @@ async def evening() -> dict:
         missing.append(gone)
     names = [f"{dates.spoken_time(e['time'])} {e['name']}".strip() for e in events]
     names += [f"{dates.spoken_time(t['time'])} {t['place'] or t['name']} 출조".strip() for t in fishing]
-    parts.append(f"내일은 {_listed(names)} 있어요." if names else "내일 일정은 없어요.")
+    parts.append(f"내일은 {_listed(names)} 있어." if names else "내일 일정은 없어.")
     if events:
         cards.append(schedule.card(events, "내일 일정"))
     if fishing:
@@ -94,5 +94,5 @@ async def evening() -> dict:
     if gone:
         missing.append(gone)
     if missing:
-        parts.append(f"{josa(', '.join(missing), '은', '는')} 받지 못해 뺐어요.")
+        parts.append(f"{josa(', '.join(missing), '은', '는')} 받지 못해 뺐어.")
     return {"title": "저녁 정리", "text": " ".join(parts), "cards": cards}

@@ -26,14 +26,14 @@ def test_다른_말은_건드리지_않는다(text):
 @pytest.mark.parametrize(
     "heard, rest",
     [
-        ("덕배야", ""),
-        ("덕대야, 내일 비 와?", "내일 비 와?"),
-        ("덕배 야 불 꺼 줘", "불 꺼 줘"),
+        ("덕배형", ""),
+        ("덕대형, 내일 비 와?", "내일 비 와?"),
+        ("덕배 형 불 꺼 줘", "불 꺼 줘"),
         ("덕분에 살았어", None),
         ("떡볶이 먹자", None),
         ("", None),
-        ("오늘 덕배야 말이지", None),
+        ("오늘 덕배형 말이지", None),
     ],
 )
-def test_덕배야로_시작할_때만_부른_것으로_본다(heard, rest):
+def test_덕배형으로_시작할_때만_부른_것으로_본다(heard, rest):
     assert words.wake(heard) == rest

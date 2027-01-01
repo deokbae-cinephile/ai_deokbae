@@ -35,7 +35,7 @@ async def _run(*cmd: str, limit: float) -> bytes:
     try:
         proc = await asyncio.create_subprocess_exec(*cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
     except OSError as e:
-        raise VoiceError("음성 도우미가 없어요. `./scripts/deokbae setup`을 실행해 주세요.") from e
+        raise VoiceError("음성 도우미가 없어. `./scripts/deokbae setup`을 실행해 줘.") from e
     try:
         out, err = await asyncio.wait_for(proc.communicate(), limit)
     except (TimeoutError, asyncio.CancelledError) as e:
@@ -43,9 +43,9 @@ async def _run(*cmd: str, limit: float) -> bytes:
         await proc.wait()
         if isinstance(e, asyncio.CancelledError):
             raise
-        raise VoiceError("음성 처리가 너무 오래 걸려요.") from e
+        raise VoiceError("음성 처리가 너무 오래 걸려.") from e
     if proc.returncode:
-        raise VoiceError((err.decode(errors="replace").strip() or "음성을 처리하지 못했어요.")[:200])
+        raise VoiceError((err.decode(errors="replace").strip() or "음성을 처리하지 못했어.")[:200])
     return out
 
 
@@ -55,14 +55,14 @@ def seconds(audio: bytes) -> float:
         with wave.open(io.BytesIO(audio)) as w:
             return w.getnframes() / w.getframerate()
     except (wave.Error, EOFError, ZeroDivisionError) as e:
-        raise VoiceError("소리 파일을 읽지 못했어요.") from e
+        raise VoiceError("소리 파일을 읽지 못했어.") from e
 
 
 async def listen(audio: bytes) -> str:
     """녹음을 글로 바꾼다. 녹음은 이 함수가 끝나면 지워진다"""
     length = seconds(audio)
     if length > MAX_SECONDS:
-        raise VoiceError(f"한 번에 {MAX_SECONDS // 60}분까지 들을 수 있어요.")
+        raise VoiceError(f"한 번에 {MAX_SECONDS // 60}분까지 들을 수 있어.")
     if length < 0.2:
         return ""
     with tempfile.TemporaryDirectory(prefix="deokbae-") as folder:
@@ -99,7 +99,7 @@ class Talker:
 
     async def _reply(self, limit: float) -> None:
         line = await asyncio.wait_for(self.proc.stdout.readline(), limit)
-        answer = json.loads(line) if line else {"error": "도우미가 꺼졌어요."}
+        answer = json.loads(line) if line else {"error": "도우미가 꺼졌어."}
         if "error" in answer:
             raise VoiceError(answer["error"])
 

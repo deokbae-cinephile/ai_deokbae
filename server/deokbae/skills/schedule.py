@@ -99,27 +99,27 @@ def line(event: dict, today: date) -> str:
 def find_schedule(start: str, end: str, name: str = "") -> Answer:
     a, b, today = day(start), day(end), store.now().date()
     if b < a or (b - a).days > 800:
-        raise SkillError("기간을 알아듣지 못했어요. 다시 말해 주세요.")
+        raise SkillError("기간을 알아듣지 못했어. 다시 말해 줘.")
     events, _ = between(a, b)
     key = name.replace(" ", "")
     if key:
         events = [e for e in events if key in e["name"].replace(" ", "")]
     if not events:
-        return Answer(say=f"{name} 일정은 찾지 못했어요." if name else "그 기간에는 일정이 없어요.")
+        return Answer(say=f"{name} 일정은 찾지 못했어." if name else "그 기간에는 일정이 없어.")
     lines = [line(e, today) for e in events]
-    many = f" 그리고 {len(lines) - 3}건이 더 있어요." if len(lines) > 3 else ""
+    many = f" 그리고 {len(lines) - 3}건이 더 있어." if len(lines) > 3 else ""
     said = (
-        f"{lines[0]}, {dates.left(events[0]['date'], today)}이에요."
+        f"{lines[0]}, {josa(dates.left(events[0]['date'], today), '이야', '야')}."
         if len(lines) == 1
-        else f"{len(lines)}건 있어요. {josa(', '.join(lines[:3]), '이에요', '예요')}.{many}"
+        else f"{len(lines)}건 있어. {josa(', '.join(lines[:3]), '이야', '야')}.{many}"
     )
-    return Answer(say=said.replace(", 오늘이에요", "이에요"), cards=[card(events, "일정")])
+    return Answer(say=said.replace(", 오늘이야", "이야"), cards=[card(events, "일정")])
 
 
 def _confirm(action: str, args: dict, title: str, detail: str) -> Answer:
     """저장하기 전에 들은 내용을 보이고 확인을 받는다"""
     return Answer(
-        say=f"{detail}, 맞으면 '응'이라고 해 주세요.",
+        say=f"{detail}, 맞으면 '응'이라고 해 줘.",
         cards=[{"kind": "confirm", "action": action, "args": args, "title": title, "detail": detail}],
     )
 
@@ -160,12 +160,12 @@ def add_event(name: str, date: str, time: str = "", repeat: str = "", memo: str 
 def add_anniversary(name: str, month_day: str, calendar: str = "양력", memo: str = "") -> Answer:
     md = _month_day(month_day)
     if not md:
-        raise SkillError("날짜를 알아듣지 못했어요. 몇 월 며칠인지 다시 말해 주세요.")
+        raise SkillError("날짜를 알아듣지 못했어. 몇 월 며칠인지 다시 말해 줘.")
     kind = "음력" if "음" in calendar else "양력"
     today = store.now().date()
     upcoming = next(iter(sorted(dates.anniversary(*md, kind == "음력", today, today + timedelta(days=400)))), None)
     if not upcoming:
-        raise SkillError("그런 날짜는 없어요. 다시 말해 주세요.")
+        raise SkillError("그런 날짜는 없어. 다시 말해 줘.")
     detail = f"{vault.cell(name)}, 해마다 {kind} {md[0]}월 {md[1]}일"
     if kind == "음력":
         detail += f"(다음은 {dates.spoken(upcoming, today)})"
@@ -182,20 +182,20 @@ def save(action: str, args: dict) -> str:
     name = vault.cell(args.get("name"))[:60]
     memo = vault.cell(args.get("memo"))[:200]
     if not name:
-        raise SkillError("이름이 비어 있어요.")
+        raise SkillError("이름이 비어 있어.")
     if action == "event":
         repeat = str(args.get("repeat") or "")
         if repeat and repeat not in dates.REPEATS:
-            raise SkillError("되풀이를 알아듣지 못했어요.")
+            raise SkillError("되풀이를 알아듣지 못했어.")
         values = [name, day(str(args.get("date") or "")).isoformat(), clock(str(args.get("time") or "")), repeat, memo]
         vault.add_row(vault.area("일정"), "일정", EVENT, values, _start())
     elif action == "anniversary":
         md, kind = _month_day(str(args.get("month_day") or "")), args.get("calendar")
         if not md or kind not in ("양력", "음력"):
-            raise SkillError("날짜를 알아듣지 못했어요.")
+            raise SkillError("날짜를 알아듣지 못했어.")
         vault.add_row(vault.area("일정"), "기념일", YEARLY, [name, f"{md[0]:02}-{md[1]:02}", kind, memo], _start())
     else:
-        raise SkillError("알 수 없는 요청이에요.")
+        raise SkillError("알 수 없는 요청이야.")
     return name
 
 
@@ -209,14 +209,14 @@ def remove_schedule(name: str) -> Answer:
     events, _ = between(today - timedelta(days=31), today + timedelta(days=400))
     found = {e["line"]: e for e in events if name.replace(" ", "") in e["name"].replace(" ", "")}
     if not found:
-        return Answer(say=f"{name} 일정은 찾지 못했어요.")
+        return Answer(say=f"{name} 일정은 찾지 못했어.")
     if len(found) > 1:
         return Answer(
-            say="여러 개가 있어요. 화면에서 지울 것을 골라 주세요.", cards=[{**card(list(found.values()), "지울 일정"), "removable": True}]
+            say="여러 개가 있어. 화면에서 지울 것을 골라 줘.", cards=[{**card(list(found.values()), "지울 일정"), "removable": True}]
         )
     event = next(iter(found.values()))
     return Answer(
-        say=f"{line(event, today)}, 지우려면 '응'이라고 해 주세요.",
+        say=f"{line(event, today)}, 지우려면 '응'이라고 해 줘.",
         cards=[
             {"kind": "confirm", "action": "remove", "args": {"line": event["line"]}, "title": "일정 지우기", "detail": line(event, today)}
         ],

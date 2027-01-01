@@ -63,11 +63,11 @@ def fix(text: str, words: dict[str, list[str]]) -> str:
     return "".join(parts)
 
 
-WAKE = "덕배야"
+WAKE = "덕배형"
 
 
 def wake(text: str) -> str | None:
-    """'덕배야'로 시작하면 그 뒤의 말(없으면 빈 글), 부른 것이 아니면 None"""
+    """'덕배형'으로 시작하면 그 뒤의 말(없으면 빈 글), 부른 것이 아니면 None"""
     said = text.strip().lstrip(",. ")
     compact = said.replace(" ", "")[:3].rstrip(",.!?")
     if len(compact) == 3 and distance(jamo(compact), jamo(WAKE)) <= 1.5:

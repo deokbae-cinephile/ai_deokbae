@@ -124,11 +124,11 @@ async def read(name: str, path: Path) -> dict:
 async def project_status(project: str = "") -> Answer:
     known = repos()
     if not known:
-        raise SkillError("이 맥에서 개발 저장소를 찾지 못했어요.")
+        raise SkillError("이 맥에서 개발 저장소를 찾지 못했어.")
     key = re.sub(r"[\s_-]", "", project).lower()
     picked = {n: p for n, p in known.items() if key in re.sub(r"[_-]", "", n).lower()} if key else known
     if not picked:
-        return Answer(say=f"'{project}' 저장소를 찾지 못했어요. 있는 것은 {', '.join(list(known)[:8])}예요.")
+        return Answer(say=f"'{project}' 저장소를 찾지 못했어. 있는 것은 {', '.join(list(known)[:8])}야.")
     # 많으면 최근에 고친 것부터
     recent = sorted(picked.items(), key=lambda x: -((x[1] / ".git/index").stat().st_mtime if (x[1] / ".git/index").exists() else 0))[:LIMIT]
     found = await asyncio.gather(*(read(n, p) for n, p in recent))

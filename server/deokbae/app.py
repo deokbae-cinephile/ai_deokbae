@@ -53,7 +53,7 @@ async def _body(request: Request, limit: int) -> bytes:
     async for part in request.stream():
         data += part
         if len(data) > limit:
-            raise HTTPException(413, "파일이 너무 커요.")
+            raise HTTPException(413, "파일이 너무 커.")
     return data
 
 
@@ -83,9 +83,9 @@ async def talk(ask: Ask):
     if ask.image and not re.match(
         r"data:image/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$", ask.image[:200] + "=" if len(ask.image) > 200 else ask.image
     ):
-        raise HTTPException(422, "사진을 읽지 못했어요.")
+        raise HTTPException(422, "사진을 읽지 못했어.")
     if not ask.text.strip() and not ask.image:
-        raise HTTPException(422, "할 말을 적어 주세요.")
+        raise HTTPException(422, "할 말을 적어 줘.")
 
     where = (ask.lat, ask.lon) if ask.lat is not None and ask.lon is not None else None
 
@@ -119,7 +119,7 @@ def messages(before: int = 0, q: str = ""):
 @app.delete("/api/messages/{message_id}")
 def delete_message(message_id: int):
     if not store.delete_message(message_id):
-        raise HTTPException(404, "이미 지운 대화예요.")
+        raise HTTPException(404, "이미 지운 대화야.")
     return {"ok": True}
 
 
@@ -132,7 +132,7 @@ class Wrong(BaseModel):
 @app.post("/api/feedback")
 def feedback(given: Wrong):
     if not store.add_feedback(given.message_id, given.kind, given.correct):
-        raise HTTPException(404, "그 답을 찾지 못했어요.")
+        raise HTTPException(404, "그 답을 찾지 못했어.")
     return {"ok": True}
 
 
@@ -187,7 +187,7 @@ REMOVERS = {"schedule": schedule.remove, "todos": todos.remove, "money": money.r
 @app.post("/api/remove/{kind}")
 def remove(kind: Literal["schedule", "todos", "money", "health", "memory"], given: Line):
     if not REMOVERS[kind](given.line):
-        raise HTTPException(409, "그 사이 바뀌었거나 지워졌어요. 새로 고쳐 주세요.")
+        raise HTTPException(409, "그 사이 바뀌었거나 지워졌어. 새로 고쳐 줘.")
     return {"ok": True}
 
 
@@ -199,7 +199,7 @@ class NewTodo(BaseModel):
 @app.post("/api/todos")
 def add_todo(given: NewTodo):
     if not given.text.strip():
-        raise HTTPException(422, "할 일을 적어 주세요.")
+        raise HTTPException(422, "할 일을 적어 줘.")
     return {"text": todos.add(given.text, day(given.due, "기한").isoformat() if given.due else "")}
 
 
@@ -212,7 +212,7 @@ class MarkTodo(Line):
 def mark_todo(given: MarkTodo):
     ok = todos.postpone(given.line, day(given.postpone)) if given.postpone else todos.mark(given.line, bool(given.done))
     if not ok:
-        raise HTTPException(409, "그 사이 바뀌었거나 지워졌어요. 새로 고쳐 주세요.")
+        raise HTTPException(409, "그 사이 바뀌었거나 지워졌어. 새로 고쳐 줘.")
     return {"ok": True}
 
 
@@ -225,7 +225,7 @@ def change_reminder(reminder_id: int, action: Literal["snooze", "done", "remove"
     else:
         ok = True  # 보낸 알림은 이미 끝났거나 다음 차례로 넘어갔다
     if not ok:
-        raise HTTPException(404, "이미 지운 알림이에요.")
+        raise HTTPException(404, "이미 지운 알림이야.")
     return {"ok": True}
 
 
@@ -236,7 +236,7 @@ def change_reminder(reminder_id: int, action: Literal["snooze", "done", "remove"
 def document(path: str):
     found = vault.inside(path)
     if not found or found.suffix != ".md":
-        raise HTTPException(404, "문서를 찾지 못했어요.")
+        raise HTTPException(404, "문서를 찾지 못했어.")
     text = found.read_text(encoding="utf-8", errors="replace")
     return {"title": found.stem, "text": re.sub(r"\A---\n.*?\n---\n", "", text, flags=re.S).strip(), "images": docs.images(path, text)}
 
@@ -247,7 +247,7 @@ def image(path: str):
     kind = mimetypes.guess_type(path)[0]
     # SVG는 스크립트를 담을 수 있어 보이지 않는다
     if not found or kind not in IMAGES:
-        raise HTTPException(404, "사진을 찾지 못했어요.")
+        raise HTTPException(404, "사진을 찾지 못했어.")
     return FileResponse(found, media_type=kind, headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"})
 
 
@@ -270,11 +270,11 @@ def share(given: Share):
     for one in given.images:
         m = re.fullmatch(r"data:([\w/+.-]+);base64,([A-Za-z0-9+/=]+)", one)
         if not m or m[1] not in IMAGES or len(m[2]) > MAX_IMAGE * 4 // 3:
-            raise HTTPException(422, "저장할 수 없는 사진이에요.")
+            raise HTTPException(422, "저장할 수 없는 사진이야.")
         pictures.append((IMAGES[m[1]], base64.b64decode(m[2])))
     text = given.text.strip()
     if not (text or given.url or pictures):
-        raise HTTPException(422, "저장할 내용이 없어요.")
+        raise HTTPException(422, "저장할 내용이 없어.")
     if given.kind == "todo":
         todos.add(text)
         jobs.mark(key)
@@ -304,7 +304,7 @@ async def status():
 
 
 class Settings(BaseModel):
-    call_me: str | None = Field(None, max_length=20)
+    my_name: str | None = Field(None, max_length=20)
     tone: str | None = Field(None, max_length=60)
     voice: Literal["Deokbae", "Reed", "Eddy", "Rocko", "Grandpa", "Yuna"] | None = None
     mute: bool | None = None
@@ -327,7 +327,7 @@ async def put_settings(given: Settings):
     for name in ("briefing", "evening"):
         if name in values:
             values[name] = clock(values[name])
-    for name in ("call_me", "tone"):
+    for name in ("my_name", "tone"):
         if name in values:
             values[name] = vault.cell(values[name])
     if not values.get("tone", "x"):
@@ -340,7 +340,7 @@ async def put_settings(given: Settings):
 
 @app.get("/api/voice")
 async def sample(name: Literal["Deokbae", "Reed", "Eddy", "Rocko", "Grandpa", "Yuna"]):
-    return Response(await voice.speak("안녕하세요, 덕배예요. 오늘도 잘 부탁해요.", name), media_type="audio/wav")
+    return Response(await voice.speak("나 덕배야. 오늘도 잘해 보자.", name), media_type="audio/wav")
 
 
 @app.post("/api/words")
@@ -361,14 +361,14 @@ def push_key():
 @app.post("/api/push")
 def push_subscribe(subscription: dict):
     if not push.subscribe(subscription):
-        raise HTTPException(422, "이 기기의 알림을 등록하지 못했어요.")
+        raise HTTPException(422, "이 기기의 알림을 등록하지 못했어.")
     return {"ok": True}
 
 
 @app.post("/api/push/test")
 async def push_test():
-    if not await push.send("알림이 켜졌어요", "이렇게 알려 드릴게요.", "test"):
-        raise HTTPException(502, "알림을 보내지 못했어요. 잠시 뒤 다시 해 주세요.")
+    if not await push.send("알림이 켜졌어", "이렇게 알려 줄게.", "test"):
+        raise HTTPException(502, "알림을 보내지 못했어. 잠시 뒤 다시 해 줘.")
     return {"ok": True}
 
 
@@ -380,7 +380,7 @@ def push_off(given: dict):
 
 @app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "DELETE"])
 def unknown(rest: str):
-    raise HTTPException(404, "없는 주소예요.")
+    raise HTTPException(404, "없는 주소야.")
 
 
 # --- 화면
@@ -401,7 +401,7 @@ def screen(path: str):
     if not path or not target.is_relative_to(root) or not target.is_file():
         target = root / "index.html"
         if path.startswith("assets/") or not target.is_file():
-            raise HTTPException(404, "화면이 아직 없어요. `./scripts/deokbae setup`을 실행해 주세요.")
+            raise HTTPException(404, "화면이 아직 없어. `./scripts/deokbae setup`을 실행해 줘.")
     # 이름에 해시가 붙은 파일만 오래 둔다
     keep = "public, max-age=31536000, immutable" if path.startswith("assets/") else "no-cache"
     return FileResponse(target, headers={**HEADERS, "Cache-Control": keep})

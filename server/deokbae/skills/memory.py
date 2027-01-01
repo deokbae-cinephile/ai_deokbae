@@ -52,7 +52,7 @@ def remove(line: str) -> bool:
 
 
 def card(line: str) -> dict:
-    return {"kind": "memory", "title": "기억했어요", "text": _LINE.fullmatch(line)[1], "line": line}  # type: ignore[index]
+    return {"kind": "memory", "title": "기억했어", "text": _LINE.fullmatch(line)[1], "line": line}  # type: ignore[index]
 
 
 @skill(
@@ -63,6 +63,6 @@ def card(line: str) -> dict:
 )
 def remember(text: str, topic: str = "") -> Answer:
     if secret(text):
-        return Answer(say="비밀번호나 번호, 자세한 주소는 적어 두지 않아요.")
+        return Answer(say="비밀번호나 번호, 자세한 주소는 적어 두지 않아.")
     line = add(text, topic)
-    return Answer(say="기억할게요.", cards=[card(line)]) if line else Answer(say="이미 기억하고 있어요.")
+    return Answer(say="기억할게.", cards=[card(line)]) if line else Answer(say="이미 기억하고 있어.")

@@ -7,7 +7,7 @@ import httpx
 
 from .. import dates, store
 from . import weather
-from .registry import Answer, SkillError, skill
+from .registry import Answer, SkillError, josa, skill
 
 FRESH = timedelta(minutes=10)
 _token: dict[str, object] = {}
@@ -57,7 +57,7 @@ async def upcoming(days: int = 60) -> tuple[list[dict], str]:
                 saved = store.cached("trips")
         except (httpx.HTTPError, ValueError, KeyError) as e:
             if not saved:
-                raise SkillError("지금은 출조 일정을 받을 수 없어요.") from e
+                raise SkillError("지금은 출조 일정을 받을 수 없어.") from e
     rows, at = saved  # type: ignore[misc]
     found = []
     for r in rows:
@@ -83,13 +83,13 @@ async def upcoming(days: int = 60) -> tuple[list[dict], str]:
 @skill("다음 출조(낚시) 일정을 찾는다. 날짜·시각·장소와 그곳의 날씨를 답한다")
 async def find_trips() -> Answer:
     if not ready():
-        raise SkillError("출조 일정이 아직 연결되지 않았어요.")
+        raise SkillError("출조 일정이 아직 연결되지 않았어.")
     trips, at = await upcoming()
     if not trips:
-        return Answer(say="잡힌 출조 일정이 없어요.")
+        return Answer(say="잡힌 출조 일정이 없어.")
     first, today = trips[0], store.now().date()
     where = f" {first['place']}" if first["place"] else ""
-    say = f"다음 출조는 {first['when']} {dates.spoken_time(first['time'])}{where}, {first['name']}이에요."
+    say = f"다음 출조는 {first['when']} {dates.spoken_time(first['time'])}{where}, {josa(first['name'], '이야', '야')}."
     cards = [{"kind": "trips", "title": "출조 일정", "items": trips[:10], "at": at}]
     on = date.fromisoformat(first["date"])
     if first["lat"] is not None and 0 <= (on - today).days <= 9:
@@ -101,5 +101,5 @@ async def find_trips() -> Answer:
                 say += " " + weather.sentence(found, "그곳", today)
                 cards.append(weather.card(found, first["place"] or "출조지", got))
         except SkillError:
-            say += " 날씨는 지금 받을 수 없어요."
+            say += " 날씨는 지금 받을 수 없어."
     return Answer(say=" ".join(say.split()), cards=cards)

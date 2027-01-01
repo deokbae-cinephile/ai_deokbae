@@ -15,7 +15,7 @@ def pending() -> list[dict]:
 
 def add(text: str, when: datetime, repeat: str = "") -> int:
     if len(pending()) >= LIMIT:
-        raise SkillError("알림이 너무 많아요. 먼저 정리해 주세요.")
+        raise SkillError("알림이 너무 많아. 먼저 정리해 줘.")
     with store.db() as con:
         cur = con.execute(
             "insert into reminders (text, at, repeat) values (?, ?, ?)", (text[:200], when.isoformat(timespec="minutes"), repeat)
@@ -91,9 +91,9 @@ def remind(text: str, after_minutes: str = "", time: str = "", date: str = "", r
         try:
             minutes = float(after_minutes)
         except ValueError as e:
-            raise SkillError("몇 분 뒤인지 다시 말해 주세요.") from e
+            raise SkillError("몇 분 뒤인지 다시 말해 줘.") from e
         if not 0 < minutes <= 60 * 24 * 366:
-            raise SkillError("몇 분 뒤인지 다시 말해 주세요.")
+            raise SkillError("몇 분 뒤인지 다시 말해 줘.")
         when = now + timedelta(minutes=minutes)
     elif time:
         t = clock(time)
@@ -105,23 +105,23 @@ def remind(text: str, after_minutes: str = "", time: str = "", date: str = "", r
             while when.weekday() > 4:
                 when += timedelta(days=1)
     else:
-        raise SkillError("언제 알려 줄지 말해 주세요.")
+        raise SkillError("언제 알려 줄지 말해 줘.")
     if when <= now:
-        raise SkillError("이미 지난 시각이에요. 다시 말해 주세요.")
+        raise SkillError("이미 지난 시각이야. 다시 말해 줘.")
     # 1분 안에 알릴 일이 분 단위로 잘려 바로 울리지 않게 올린다
     when = (when + timedelta(seconds=59)).replace(second=0, microsecond=0)
     new = add(text, when, repeat)
     shown = card([r for r in pending() if r["id"] == new], "알림 예약")
-    return Answer(say=f"{shown['items'][0]['when']}에 {repeat + ' ' if repeat else ''}알려 드릴게요.", cards=[shown])
+    return Answer(say=f"{shown['items'][0]['when']}에 {repeat + ' ' if repeat else ''}알려 줄게.", cards=[shown])
 
 
 @skill("예약한 알림을 보여 준다")
 def list_reminders() -> Answer:
     items = pending()
     if not items:
-        return Answer(say="예약한 알림이 없어요.")
+        return Answer(say="예약한 알림이 없어.")
     shown = card(items)
     return Answer(
-        say=f"알림이 {len(items)}건 있어요. 가장 가까운 것은 {shown['items'][0]['when']}, {josa(items[0]['text'], '이에요', '예요')}.",
+        say=f"알림이 {len(items)}건 있어. 가장 가까운 것은 {shown['items'][0]['when']}, {josa(items[0]['text'], '이야', '야')}.",
         cards=[shown],
     )

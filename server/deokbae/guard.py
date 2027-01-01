@@ -52,6 +52,6 @@ class SameSiteOnly:
             if headers.get("sec-fetch-mode") == "navigate" and scope["method"] == "GET" and not path.startswith("/api"):
                 site = None
             if not allowed(headers.get("host", ""), headers.get("origin"), site):
-                await JSONResponse({"detail": "이 주소에서 보낸 요청은 받지 않습니다"}, status_code=403)(scope, receive, send)
+                await JSONResponse({"detail": "이 주소에서 보낸 요청은 받지 않아"}, status_code=403)(scope, receive, send)
                 return
         await self.app(scope, receive, send)

@@ -49,7 +49,7 @@ async def stream(messages: list[dict], tools: list[dict] | None = None) -> Async
         ):
             if response.status_code != 200:
                 detail = (await response.aread()).decode(errors="replace")[:200]
-                raise LlmError(f"모델이 답하지 못했어요. LM Studio를 확인해 주세요. ({response.status_code} {detail})")
+                raise LlmError(f"모델이 답하지 못했어. LM Studio를 확인해 줘. ({response.status_code} {detail})")
             async for line in response.aiter_lines():
                 if not line.startswith("data: {"):
                     continue
@@ -66,9 +66,9 @@ async def stream(messages: list[dict], tools: list[dict] | None = None) -> Async
                     call["name"] += fn.get("name") or ""
                     call["arguments"] += fn.get("arguments") or ""
     except httpx.ConnectError as e:
-        raise LlmError("모델이 꺼져 있어요. LM Studio를 켜 주세요.") from e
+        raise LlmError("모델이 꺼져 있어. LM Studio를 켜 줘.") from e
     except (httpx.HTTPError, json.JSONDecodeError) as e:
-        raise LlmError("모델의 답이 끊겼어요. 다시 말해 주세요.") from e
+        raise LlmError("모델의 답이 끊겼어. 다시 말해 줘.") from e
     yield {"calls": list(calls.values())}
 
 
@@ -80,7 +80,7 @@ async def ask(messages: list[dict], max_tokens: int = 400) -> str:
             response.raise_for_status()
             return clean(response.json()["choices"][0]["message"].get("content") or "").strip()
     except (httpx.HTTPError, json.JSONDecodeError, KeyError, IndexError) as e:
-        raise LlmError("모델이 답하지 못했어요.") from e
+        raise LlmError("모델이 답하지 못했어.") from e
 
 
 async def loaded() -> str:

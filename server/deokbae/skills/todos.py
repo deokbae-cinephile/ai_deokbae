@@ -78,18 +78,18 @@ def card(title: str = "할 일") -> dict:
 def add_todo(text: str, due: str = "") -> Answer:
     limit = day(due, "기한") if due else None
     text = add(text, limit.isoformat() if limit else "")
-    until = f" {dates.spoken(limit, store.now().date())}까지예요." if limit else ""
-    return Answer(say=f"{josa(text, '을', '를')} 할 일에 넣었어요.{until}", cards=[card()])
+    until = f" {dates.spoken(limit, store.now().date())}까지야." if limit else ""
+    return Answer(say=f"{josa(text, '을', '를')} 할 일에 넣었어.{until}", cards=[card()])
 
 
 @skill("할 일 목록을 보여 준다")
 def list_todos() -> Answer:
     items = open_items()
     if not items:
-        return Answer(say="남은 할 일이 없어요.")
+        return Answer(say="남은 할 일이 없어.")
     more = f" 외 {len(items) - 3}건" if len(items) > 3 else ""
     return Answer(
-        say=f"할 일이 {len(items)}건 남았어요. {josa(', '.join(t['text'] for t in items[:3]) + more, '이에요', '예요')}.", cards=[card()]
+        say=f"할 일이 {len(items)}건 남았어. {josa(', '.join(t['text'] for t in items[:3]) + more, '이야', '야')}.", cards=[card()]
     )
 
 
@@ -103,11 +103,11 @@ def finish_todo(text: str) -> Answer:
         first = text.split()[0]
         found = [t for t in items if len(first) > 1 and first in t["text"]]
     if not found:
-        return Answer(say=f"할 일에서 {josa(text, '을', '를')} 찾지 못했어요.", cards=[card()] if items else [])
+        return Answer(say=f"할 일에서 {josa(text, '을', '를')} 찾지 못했어.", cards=[card()] if items else [])
     if len(found) > 1:
         return Answer(
-            say="비슷한 일이 여러 개예요. 화면에서 끝낸 것을 눌러 주세요.",
+            say="비슷한 일이 여러 개야. 화면에서 끝낸 것을 눌러 줘.",
             cards=[{"kind": "todos", "title": "끝낸 일 고르기", "items": found}],
         )
     mark(found[0]["line"], True)
-    return Answer(say=f"{josa(found[0]['text'], '을', '를')} 끝냈다고 표시했어요.", cards=[card()] if len(items) > 1 else [])
+    return Answer(say=f"{josa(found[0]['text'], '을', '를')} 끝냈다고 표시했어.", cards=[card()] if len(items) > 1 else [])

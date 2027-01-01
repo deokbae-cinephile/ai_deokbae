@@ -38,7 +38,7 @@ def test_다른_사이트는_API에_닿지_못하지만_링크로_화면을_여�
 
 
 def test_대화는_한_줄씩_흘러나온다(client, model):
-    model.script.append("안녕하세요.")
+    model.script.append("반가워. 오늘은 맑아.")
     lines = [json.loads(x) for x in client.post("/api/chat", json={"text": "안녕"}).text.splitlines()]
     assert [x["type"] for x in lines] == ["user", "delta", "delta", "done"]
 
@@ -55,7 +55,7 @@ def test_부른_것이_아니면_들은_말을_돌려주지_않는다(client, mo
         return heard.pop(0)
 
     monkeypatch.setattr(voice, "listen", listen)
-    heard += ["옆 사람과 하는 비밀 이야기", "덕배야 내일 비 와?", "빙해동"]
+    heard += ["옆 사람과 하는 비밀 이야기", "덕배형 내일 비 와?", "빙해동"]
     assert client.post("/api/listen?wake=true", content=b"x").json() == {"called": False, "text": ""}
     assert client.post("/api/listen?wake=true", content=b"x").json() == {"called": True, "text": "내일 비 와?"}
     client.post("/api/words", json={"text": "벵에돔"})
@@ -68,11 +68,11 @@ def test_소리가_아닌_것은_안내한다(client):
 
 
 def test_틀렸다고_표시한_대화를_모은다(client, model):
-    model.script.append("부산이에요.")
+    model.script.append("부산이야.")
     done = json.loads(client.post("/api/chat", json={"text": "수도가 어디야"}).text.splitlines()[-1])
     assert client.post("/api/feedback", json={"message_id": done["id"], "kind": "답", "correct": "서울"}).status_code == 200
     kept = store.feedback()[0]
-    assert (kept["question"], kept["answer"], kept["correct"]) == ("수도가 어디야", "부산이에요.", "서울")
+    assert (kept["question"], kept["answer"], kept["correct"]) == ("수도가 어디야", "부산이야.", "서울")
     assert client.get("/api/messages").json()[-1]["wrong"] is True
     # 대화를 지우면 모은 것도 지운다
     client.delete(f"/api/messages/{done['id']}")
@@ -90,7 +90,7 @@ def test_지난_대화를_찾고_앞으로_더_읽는다(client):
 
 def test_화면의_저장_단추로도_일정을_저장한다(client):
     args = {"name": "치과", "date": "2026-12-29", "time": "10:00", "repeat": "", "memo": ""}
-    assert client.post("/api/confirm", json={"action": "event", "args": args}).json()["text"] == "치과, 저장했어요."
+    assert client.post("/api/confirm", json={"action": "event", "args": args}).json()["text"] == "치과, 저장했어."
     today = client.get("/api/today").json()
     assert (today["events"][0]["name"], today["events"][0]["left"], today["weather"]) == ("치과", "4일 뒤", None)
     line = today["events"][0]["line"]
@@ -126,7 +126,7 @@ def test_문서와_그림은_보관함_안의_것만_보인다(client):
 
 
 def test_설정을_바꾸고_이상한_시각은_거절한다(client):
-    assert client.put("/api/settings", json={"call_me": "선장", "briefing": "7:30", "evening": ""}).json()["briefing"] == "07:30"
+    assert client.put("/api/settings", json={"my_name": "유리", "briefing": "7:30", "evening": ""}).json()["briefing"] == "07:30"
     assert client.put("/api/settings", json={"briefing": "아침"}).status_code == 422
     assert client.get("/api/settings").json()["evening"] == ""
 

@@ -29,7 +29,7 @@ async def _kakao(url: str, params: dict) -> dict:
             response.raise_for_status()
             return response.json()
     except (httpx.HTTPError, ValueError) as e:
-        raise SkillError("지금은 장소를 찾을 수 없어요.") from e
+        raise SkillError("지금은 장소를 찾을 수 없어.") from e
 
 
 def distance(a: tuple[float, float], b: tuple[float, float]) -> int:
@@ -74,7 +74,7 @@ async def _where(place: str) -> dict:
     if _key():
         if found := await _find(place):
             return found[0]
-        raise SkillError(f"{josa(place, '을', '를')} 찾지 못했어요.")
+        raise SkillError(f"{josa(place, '을', '를')} 찾지 못했어.")
     spot = await weather.locate(place)
     return {"name": spot["place"], "lat": spot["lat"], "lon": spot["lon"]}
 
@@ -94,11 +94,11 @@ async def find_nearby(what: str, place: str = "") -> Answer:
     elif here:
         center, label = here, "지금 있는 곳 근처"
     else:
-        return Answer(say="지금 위치를 알아야 찾을 수 있어요.", cards=[{"kind": "locate", "title": "지금 위치로 찾기"}])
+        return Answer(say="지금 위치를 알아야 찾을 수 있어.", cards=[{"kind": "locate", "title": "지금 위치로 찾기"}])
     map_ = f"https://map.kakao.com/link/search/{quote(f'{place} {what}'.strip())}"
     if not _key():
         return Answer(
-            say=f"{label} {josa(what, '은', '는')} 카카오맵에서 볼 수 있게 열어 드릴게요.",
+            say=f"{label} {josa(what, '은', '는')} 카카오맵에서 볼 수 있게 열어 줄게.",
             cards=[{"kind": "map", "title": f"{label} {what}", "url": map_}],
         )
     kind = {"맛집": "FD6", "음식점": "FD6", "카페": "CE7"}.get(what)
@@ -109,11 +109,11 @@ async def find_nearby(what: str, place: str = "") -> Answer:
         p["far"] = far(p["meters"])
     if not found:
         return Answer(
-            say=f"{label}에서 {josa(what, '을', '를')} 찾지 못했어요.", cards=[{"kind": "map", "title": f"{what} 찾기", "url": map_}]
+            say=f"{label}에서 {josa(what, '을', '를')} 찾지 못했어.", cards=[{"kind": "map", "title": f"{what} 찾기", "url": map_}]
         )
     names = ", ".join(f"{p['name']} {p['far']}" for p in found[:3])
     return Answer(
-        say=f"{label}에 {len(found)}곳이 있어요. {names} 순이에요.",
+        say=f"{label}에 {len(found)}곳이 있어. {names} 순이야.",
         cards=[{"kind": "places", "title": f"{label} {what}", "items": found, "url": map_}],
     )
 
@@ -133,7 +133,7 @@ async def find_way(to: str, start: str = "", by: str = "차") -> Answer:
     except SkillError:
         # 위치를 몰라도 지도에서 이어서 찾을 수 있게 한다
         url = f"https://map.kakao.com/link/search/{quote(to)}"
-        return Answer(say=f"{josa(to, '을', '를')} 지도에서 찾아 드릴게요.", cards=[{"kind": "map", "title": to, "url": url}])
+        return Answer(say=f"{josa(to, '을', '를')} 지도에서 찾아 줄게.", cards=[{"kind": "map", "title": to, "url": url}])
     here = position.get()
     begin = (origin["name"], origin["lat"], origin["lon"]) if origin else ("내 위치", *here) if here else None
 
@@ -148,9 +148,9 @@ async def find_way(to: str, start: str = "", by: str = "차") -> Answer:
         "url": url,
     }
     if not begin:
-        return Answer(say=f"{goal['name']} 가는 길을 지도에 열어 드릴게요.", cards=[card])
+        return Answer(say=f"{goal['name']} 가는 길을 지도에 열어 줄게.", cards=[card])
     straight = distance((begin[1], begin[2]), (goal["lat"], goal["lon"]))
-    say = f"{goal['name']}까지 직선으로 {far(straight)}예요. 자세한 길은 지도에서 볼 수 있어요."
+    say = f"{goal['name']}까지 직선으로 {far(straight)}야. 자세한 길은 지도에서 볼 수 있어."
     if mode == "차" and _key():
         try:
             route = await _kakao(
@@ -160,7 +160,7 @@ async def find_way(to: str, start: str = "", by: str = "차") -> Answer:
             total = route["routes"][0]["summary"]
             minutes = round(total["duration"] / 60)
             long = f"{minutes // 60}시간 {minutes % 60}분" if minutes >= 60 else f"{minutes}분"
-            say = f"{goal['name']}까지 차로 {long}쯤 걸려요. 거리는 {far(total['distance'])}예요."
+            say = f"{goal['name']}까지 차로 {long}쯤 걸려. 거리는 {far(total['distance'])}야."
             card |= {"detail": f"{long} · {far(total['distance'])}", "at": store.stamp()}
         except SkillError, KeyError, IndexError, TypeError:
             pass

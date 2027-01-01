@@ -57,7 +57,7 @@ def add_health(name: str, value: str, memo: str = "", date: str = "") -> Answer:
         [*vault.header("Area", "개인/건강"), f"# {month} 건강", ""],
     )
     return Answer(
-        say=f"{dates.spoken(on, store.now().date())} {name} {value}, 적었어요.",
+        say=f"{dates.spoken(on, store.now().date())} {name} {value}, 적었어.",
         cards=[card([e for e in entries() if e["name"] == vault.cell(name)], f"{name} 기록")],
     )
 
@@ -67,12 +67,12 @@ def show_health(name: str = "", days: str = "30") -> Answer:
     span = min(int(days), 366) if days.isdigit() and int(days) else 30
     items = [e for e in entries(span) if not name or name in e["name"]]
     if not items:
-        return Answer(say=f"최근 {span}일 동안 {name + ' ' if name else ''}기록이 없어요.")
+        return Answer(say=f"최근 {span}일 동안 {name + ' ' if name else ''}기록이 없어.")
     last = items[-1]
-    say = f"최근 {span}일 동안 {len(items)}번 적었어요. 마지막은 {dates.spoken(day(last['date']), store.now().date())} {last['name']} {last['value']}이에요."
+    say = f"최근 {span}일 동안 {len(items)}번 적었어. 마지막은 {dates.spoken(day(last['date']), store.now().date())} {last['name']} {last['value']}이야."
     minutes = [int(m[1]) for e in items if (m := re.fullmatch(r"(\d+)\s*분", e["value"]))]
     if name and len(minutes) == len(items) > 1:
-        say += f" 모두 {sum(minutes)}분이에요."
+        say += f" 모두 {sum(minutes)}분이야."
     return Answer(say=say, cards=[card(items, f"{name or '건강'} 기록")])
 
 

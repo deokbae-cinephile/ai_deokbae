@@ -56,9 +56,9 @@ async def locate(name: str) -> dict:
             await _get("https://geocoding-api.open-meteo.com/v1/search", {"name": name, "count": 5, "language": "ko", "format": "json"})
         ).get("results")
     except (httpx.HTTPError, ValueError) as e:
-        raise SkillError("지금은 장소를 찾을 수 없어요.") from e
+        raise SkillError("지금은 장소를 찾을 수 없어.") from e
     if not found:
-        raise SkillError(f"{name}의 위치를 찾지 못했어요. 시나 군 이름으로 말해 주세요.")
+        raise SkillError(f"{name}의 위치를 찾지 못했어. 시나 군 이름으로 말해 줘.")
     # 같은 이름이면 한국을 먼저 본다
     best = next((f for f in found if f.get("country_code") == "KR"), found[0])
     return {"place": best["name"], "lat": round(best["latitude"], 2), "lon": round(best["longitude"], 2)}
@@ -88,7 +88,7 @@ async def forecast(lat: float, lon: float) -> tuple[dict, str]:
     except (httpx.HTTPError, ValueError) as e:
         if saved:
             return saved
-        raise SkillError("지금은 날씨를 받을 수 없어요.") from e
+        raise SkillError("지금은 날씨를 받을 수 없어.") from e
 
 
 def summary(data: dict, on: date) -> dict | None:
@@ -121,8 +121,8 @@ def summary(data: dict, on: date) -> dict | None:
 
 def sentence(w: dict, place: str, today: date) -> str:
     when = dates.spoken(date.fromisoformat(w["date"]), today)
-    wind = f" 바람은 초속 {w['wind']}미터까지 불어요." if w["wind"] >= 8 else ""
-    return f"{when} {place} 날씨는 {w['sky']}, {w['low']}도에서 {w['high']}도예요. 비 올 확률은 {w['rain']}퍼센트예요.{wind}"
+    wind = f" 바람은 초속 {w['wind']}미터까지 불어." if w["wind"] >= 8 else ""
+    return f"{when} {place} 날씨는 {w['sky']}, {w['low']}도에서 {w['high']}도야. 비 올 확률은 {w['rain']}퍼센트야.{wind}"
 
 
 def card(w: dict, place: str, at: str) -> dict:
@@ -144,16 +144,16 @@ async def get_weather(date: str = "", place: str = "") -> Answer:
     today = store.now().date()
     on = day(date) if date else today
     if not 0 <= (on - today).days <= 9:
-        raise SkillError("날씨는 오늘부터 열흘까지만 볼 수 있어요.")
+        raise SkillError("날씨는 오늘부터 열흘까지만 볼 수 있어.")
     s = store.settings()
     if place and place not in (s["place"] or ""):
         where = await locate(place)
     elif s["lat"] is not None:
         where = {"place": s["place"], "lat": s["lat"], "lon": s["lon"]}
     else:
-        raise SkillError("어느 지역인지 말해 주세요. 설정에서 기본 지역을 정해 둘 수도 있어요.")
+        raise SkillError("어느 지역인지 말해 줘. 설정에서 기본 지역을 정해 둘 수도 있어.")
     data, at = await forecast(where["lat"], where["lon"])
     found = summary(data, on)
     if not found:
-        raise SkillError("그날 날씨는 아직 나오지 않았어요.")
+        raise SkillError("그날 날씨는 아직 나오지 않았어.")
     return Answer(say=sentence(found, where["place"], today), cards=[card(found, where["place"], at)])

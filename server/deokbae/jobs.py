@@ -110,7 +110,7 @@ async def nightly_backup(now: datetime) -> None:
         reason = str(e)[:200]
         log.error("백업 실패: %s", reason)
         mark(failed)
-        await _once(f"backup-told:{now.date()}", lambda: push.send("백업을 하지 못했어요", reason, "backup"))
+        await _once(f"backup-told:{now.date()}", lambda: push.send("백업을 하지 못했어", reason, "backup"))
 
 
 async def tick() -> None:

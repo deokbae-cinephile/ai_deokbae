@@ -106,7 +106,7 @@ def _send(device: dict, payload: str) -> str:
 async def send(title: str, body: str, tag: str, url: str = "/", actions: list[dict] | None = None) -> bool:
     """켜 둔 기기 모두에 보낸다. 하나라도 받았으면 True"""
     if store.settings()["private_push"]:
-        body = "앱에서 확인해 주세요."
+        body = "앱에서 확인해 줘."
     payload = json.dumps({"title": title, "body": body[:400], "tag": tag, "url": url, "actions": actions or []}, ensure_ascii=False)
     targets = devices()
     results = await asyncio.gather(*(asyncio.to_thread(_send, d, payload) for d in targets))

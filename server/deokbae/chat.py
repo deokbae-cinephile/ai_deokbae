@@ -7,24 +7,23 @@ import re
 from collections.abc import AsyncIterator
 from datetime import datetime, timedelta
 
-from . import dates, llm, skills, store, vault, voice, words
+from . import dates, llm, manner, skills, store, vault, voice, words
 from .skills import dev, memory, places, schedule, web
 
 ROUNDS = 3
 _YES = re.compile(r"(응|네|예|어|그래|맞아|맞아요|좋아|좋아요|ㅇㅇ|오케이|확인|저장|등록|해줘|해주세요|부탁해)+")
 _NO = re.compile(r"(아니|아니야|아니요|아뇨|취소|취소해|취소해줘|하지마|됐어|틀렸어)+")
-# 문장이 끝난 자리. '3.5'나 '1.'에서 끊지 않는다
-_END = re.compile(r"(?<=[가-힣)\"'”’])[.!?…]+(?=\s|$)|\n+")
 _pending: dict | None = None
 
 
 def system() -> str:
     """바뀌지 않는 지시. 모델은 앞부분이 같으면 다시 읽지 않으므로, 때마다 달라지는 것은 context()에 둔다"""
     s = store.settings()
-    called = f"사용자를 '{s['call_me']}'이라고 부른다." if s["call_me"] else "사용자를 부르는 말(주인님, 고객님 등)을 쓰지 않는다."
     return "\n".join(
         (
-            f"너는 개인 비서 'AI 덕배'다. 말투는 {s['tone']}. 반말을 하지 않고 모든 문장을 '~요'로 끝낸다. {called}",
+            f"너는 개인 비서 'AI 덕배'다. 말투는 {s['tone']}. 표준어 반말로만 말하고 '~요'나 '~습니다'를 쓰지 않는다.",
+            "사용자는 너를 '형'이나 '덕배형'이라고 부른다. '우리 형'처럼 가족을 말하는 것과 구별한다.",
+            "너는 사용자를 어떤 말로도 부르지 않는다. 이름, '너', '야', '동생' 같은 말 없이 주어를 빼고 말한다. 예: '내일 오후 3시에 치과 있어.'",
             "한글로만 쓰고 한자나 외국어를 섞지 않는다. 표, 제목, 굵은 글씨, 이모지를 쓰지 않는다.",
             "일정·할 일·알림·날씨·기록을 묻거나 부탁하면 다른 말 없이 바로 도구를 쓴다. 도구를 쓰지 않고 했다고 말하지 않는다.",
             "인사나 잡담에는 도구를 쓰지 않는다.",
@@ -71,7 +70,7 @@ class Speaker:
 
     def feed(self, text: str) -> None:
         self.buffer += text
-        while m := _END.search(self.buffer):
+        while m := manner.END.search(self.buffer):
             # 조각이 문장 부호에서 끊겼으면 뒤가 더 올 수 있어 기다린다
             if m.end() == len(self.buffer) and "\n" not in m[0]:
                 break
@@ -108,11 +107,11 @@ async def confirm(action: str, args: dict) -> skills.Answer:
     if action == "web":
         return await web.look_up(str(args.get("query") or ""))
     if action == "remove":
-        return skills.Answer(say="지웠어요." if schedule.remove(str(args.get("line") or "")) else "이미 바뀌었거나 없는 일정이에요.")
+        return skills.Answer(say="지웠어." if schedule.remove(str(args.get("line") or "")) else "이미 바뀌었거나 없는 일정이야.")
     name = schedule.save(action, args)
     today = store.now().date()
     events = [e for e in schedule.between(today, today + timedelta(days=400))[0] if e["name"] == name][:1]
-    return skills.Answer(say=f"{name}, 저장했어요.", cards=[schedule.card(events, "저장한 일정")] if events else [])
+    return skills.Answer(say=f"{name}, 저장했어.", cards=[schedule.card(events, "저장한 일정")] if events else [])
 
 
 def forget_pending() -> None:
@@ -122,11 +121,13 @@ def forget_pending() -> None:
 
 async def write_up(data: str) -> str:
     """찾은 자료로 짧은 답을 쓴다"""
-    return await llm.ask([{"role": "system", "content": system()}, {"role": "user", "content": f"{context(False)}\n\n{data}"}])
+    said = await llm.ask([{"role": "system", "content": system()}, {"role": "user", "content": f"{context(False)}\n\n{data}"}])
+    talking = manner.Filter()
+    return (talking.feed(said) + talking.finish()).strip()
 
 
 def _short(text: str) -> str:
-    return re.sub(r"[\s.,!?~]", "", text)
+    return re.sub(r"[\s.,!?~]", "", manner.without_call(text))
 
 
 async def respond(text: str, spoken: bool = False, image: str = "", where: tuple[float, float] | None = None) -> AsyncIterator[dict]:
@@ -140,6 +141,7 @@ async def respond(text: str, spoken: bool = False, image: str = "", where: tuple
     settings = store.settings()
     speaker = Speaker(spoken and not settings["mute"], settings["voice"])
     said, cards = "", []
+    talking = manner.Filter()
     waiting, _pending = _pending, None
     web.asked.set(text)
     # 약 100m로 줄여, 정확한 위치를 밖으로 보내지 않는다
@@ -163,7 +165,7 @@ async def respond(text: str, spoken: bool = False, image: str = "", where: tuple
         chain: list[dict] = [{"role": "system", "content": system()}, *history]
         done = False
         if waiting and _NO.fullmatch(_short(text)):
-            async for event in answer(skills.Answer(say="취소했어요.")):
+            async for event in answer(skills.Answer(say="취소했어.")):
                 yield event
             done = True
         elif waiting and _YES.fullmatch(_short(text)):
@@ -175,7 +177,7 @@ async def respond(text: str, spoken: bool = False, image: str = "", where: tuple
             else:
                 done = True
         else:
-            asked = f"{context(spoken)}\n\n{text or '이 사진을 설명해 줘.'}"
+            asked = f"{context(spoken)}\n\n{manner.without_call(text) or '이 사진을 설명해 줘.'}"
             picture = [{"type": "text", "text": asked}, {"type": "image_url", "image_url": {"url": image}}]
             chain.append({"role": "user", "content": picture if image else asked})
 
@@ -183,13 +185,12 @@ async def respond(text: str, spoken: bool = False, image: str = "", where: tuple
             calls = []
             # 마지막에는 도구 없이 답을 쓰게 한다
             async for part in llm.stream(chain, skills.specs() if round_ < ROUNDS - 1 and not (waiting and done) else None):
-                if "text" in part:
-                    piece = part["text"] if said else part["text"].lstrip()
-                    if piece:
-                        said += piece
-                        speaker.feed(piece)
-                        yield {"type": "delta", "text": piece}
-                else:
+                piece = talking.feed(part["text"]) if "text" in part else talking.finish()
+                if piece := piece if said else piece.lstrip():
+                    said += piece
+                    speaker.feed(piece)
+                    yield {"type": "delta", "text": piece}
+                if "calls" in part:
                     calls = part["calls"]
                 async for event in speaker.ready():
                     yield event
@@ -214,7 +215,7 @@ async def respond(text: str, spoken: bool = False, image: str = "", where: tuple
                 try:
                     result = await skills.run(call["name"], json.loads(call["arguments"] or "{}"))
                 except json.JSONDecodeError:
-                    result = skills.Answer(say="잘 알아듣지 못했어요. 다시 말해 주세요.")
+                    result = skills.Answer(say="잘 알아듣지 못했어. 다시 말해 줘.")
                 except skills.SkillError as e:
                     result = skills.Answer(say=str(e))
                 async for event in answer(result):
@@ -230,7 +231,7 @@ async def respond(text: str, spoken: bool = False, image: str = "", where: tuple
             if not need_model:
                 break
         if not said:
-            async for event in answer(skills.Answer(say="뭐라고 답할지 모르겠어요. 다시 말해 주세요.")):
+            async for event in answer(skills.Answer(say="뭐라고 답할지 모르겠어. 다시 말해 줘.")):
                 yield event
     except (llm.LlmError, skills.SkillError) as e:
         async for event in answer(skills.Answer(say=(" " if said else "") + str(e))):

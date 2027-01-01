@@ -3,7 +3,7 @@ from datetime import datetime
 import pytest
 
 from deokbae import backup, briefing, config, jobs, push, store, vault
-from deokbae.skills import reminders, run, schedule, todos, weather
+from deokbae.skills import reminders, run, schedule, todos, trips, weather
 
 
 def at(clock, text):
@@ -114,8 +114,8 @@ async def test_아침_브리핑은_날씨_일정_할_일_기념일_순서다(clo
     await jobs.tick()
     await jobs.tick()
     assert [s["body"] for s in sent if s["title"] == "아침 브리핑"] == [
-        "오늘 가상시 날씨는 비, -3도에서 4도예요. 비 올 확률은 80퍼센트예요. 바람은 초속 9미터까지 불어요. "
-        "오늘은 오전 10시 치과가 있어요. 오늘까지 할 일은 우유 사기가 있어요. 12월 30일 수요일 친구 생일도 다가와요."
+        "오늘 가상시 날씨는 비, -3도에서 4도야. 비 올 확률은 80퍼센트야. 바람은 초속 9미터까지 불어. "
+        "오늘은 오전 10시 치과가 있어. 오늘까지 할 일은 우유 사기가 있어. 12월 30일 수요일 친구 생일도 다가와."
     ]
     assert [c["kind"] for c in store.messages()[-1]["cards"]] == ["weather", "schedule", "todos", "schedule"]
 
@@ -128,7 +128,7 @@ async def test_날씨를_못_받으면_빼고_그렇다고_적는다(clock):
 
     weather_get, weather._get = weather._get, broken
     try:
-        assert (await briefing.morning())["text"] == "오늘 일정은 없어요. 날씨는 받지 못해 뺐어요."
+        assert (await briefing.morning())["text"] == "오늘 일정은 없어. 날씨는 받지 못해 뺐어."
     finally:
         weather._get = weather_get
 
@@ -138,9 +138,7 @@ async def test_저녁_정리는_남은_일과_내일을_알린다(clock, sky):
     todos.add("책 반납")
     todos.mark(todos.open_items()[1]["line"], True)
     made = await briefing.evening()
-    assert made["text"].startswith(
-        "오늘 1가지를 끝냈어요. 보험 서류가 남았어요. 내일로 미룰 수 있어요. 내일 일정은 없어요. 내일 가상시 날씨는 비"
-    )
+    assert made["text"].startswith("오늘 1가지를 끝냈어. 보험 서류가 남았어. 내일로 미룰 수 있어. 내일 일정은 없어. 내일 가상시 날씨는 비")
     card = made["cards"][0]
     assert todos.postpone(card["items"][0]["line"], datetime.fromisoformat(card["postpone"]).date())
     assert todos.open_items()[0]["due"] == "2026-12-26"
@@ -185,3 +183,23 @@ async def test_알림_하나가_실패해도_나머지는_보낸다(clock, sent,
     at(clock, "2026-12-26T09:00")
     await jobs.tick()
     assert "치과" in [s["title"] for s in sent] and config.BACKUP_DIR.exists()
+
+
+async def test_다음_출조를_반말로_알려_준다(monkeypatch):
+    trip = {
+        "name": "주꾸미 선상",
+        "date": "2026-12-30",
+        "time": "05:00",
+        "place": "가상항",
+        "when": "12월 30일 수요일",
+        "lat": None,
+        "lon": None,
+    }
+
+    async def upcoming():
+        return [trip], "2026-12-25T19:00:00"
+
+    monkeypatch.setattr(trips, "upcoming", upcoming)
+    monkeypatch.setattr(trips, "ready", lambda: True)
+    answer = await run("find_trips", {})
+    assert "가상항, 주꾸미 선상이야." in answer.say

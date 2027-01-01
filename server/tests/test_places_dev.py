@@ -59,7 +59,7 @@ async def test_키가_있으면_가까운_곳과_걸리는_시간을_말한다(m
         way = await run("find_way", {"to": "별빛횟집"})
     finally:
         places.position.reset(token)
-    assert way.say == "별빛횟집까지 차로 1시간 30분쯤 걸려요. 거리는 92.3km예요."
+    assert way.say == "별빛횟집까지 차로 1시간 30분쯤 걸려. 거리는 92.3km야."
     assert "/link/by/car/내 위치,34.745,127.735/별빛횟집,34.746,127.735" in unquote(way.cards[0]["url"])
 
 
@@ -86,4 +86,4 @@ async def test_저장소의_최근_작업을_읽는다(monkeypatch):
     found = await run("project_status", {"project": "sample app"})
     assert "feat: 로그인 추가" in found.data and "커밋하지 않은 파일 1개" in found.data and "1.0.0" not in found.data
     assert found.cards[0]["items"][0]["name"] == "Sample-App"
-    assert "찾지 못했어요" in (await run("project_status", {"project": "없는 것"})).say
+    assert "찾지 못했어" in (await run("project_status", {"project": "없는 것"})).say

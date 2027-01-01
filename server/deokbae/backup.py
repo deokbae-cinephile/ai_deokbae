@@ -62,7 +62,7 @@ def check(path: Path) -> dict[str, int]:
                     continue
                 body = (tar.extractfile(member) or io.BytesIO()).read()
                 if len(body) != member.size:
-                    raise BackupError(f"{member.name}이 잘렸어요.")
+                    raise BackupError(f"{member.name}이 잘렸어.")
                 documents += member.name.startswith("vault/")
                 if member.name == "data/deokbae.db":
                     copy = Path(folder) / "check.db"
@@ -70,14 +70,14 @@ def check(path: Path) -> dict[str, int]:
                     con = sqlite3.connect(copy)
                     try:
                         if con.execute("pragma integrity_check").fetchone()[0] != "ok":
-                            raise BackupError("대화 기록이 깨졌어요.")
+                            raise BackupError("대화 기록이 깨졌어.")
                         rows = con.execute("select count(*) from messages").fetchone()[0]
                     finally:
                         con.close()
     except (tarfile.TarError, OSError, EOFError, sqlite3.Error) as e:
         raise BackupError(f"백업을 읽지 못했어요: {e}") from e
     if rows is None:
-        raise BackupError("백업에 대화 기록이 없어요.")
+        raise BackupError("백업에 대화 기록이 없어.")
     return {"documents": documents, "messages": rows}
 
 

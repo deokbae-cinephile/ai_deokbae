@@ -99,9 +99,9 @@ def feedback() -> list[dict]:
 
 
 DEFAULTS: dict[str, Any] = {
-    # 사용자를 부르는 이름. 비워 두면 부르지 않는다
-    "call_me": "",
-    "tone": "편한 존댓말로 짧게",
+    # 사용자의 이름. 답에서 이 이름으로 부르는 말을 빼는 데만 쓴다 (덕배는 호칭을 붙이지 않는다)
+    "my_name": "",
+    "tone": "친한 형처럼 편하고 담담하게, 짧게",
     "voice": "Deokbae",
     "mute": False,
     "briefing": "08:00",
@@ -111,7 +111,7 @@ DEFAULTS: dict[str, Any] = {
     "place": "",
     "lat": None,
     "lon": None,
-    # 앱을 열어 둔 동안 "덕배야"를 듣는다
+    # 앱을 열어 둔 동안 "덕배형"을 듣는다
     "wake": False,
 }
 

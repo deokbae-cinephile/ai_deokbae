@@ -58,12 +58,12 @@ def specs() -> list[dict[str, Any]]:
 async def run(name: str, args: object) -> Answer:
     found = SKILLS.get(name)
     if not found or not isinstance(args, dict):
-        raise SkillError("그 일은 아직 할 줄 몰라요.")
+        raise SkillError("그 일은 아직 할 줄 몰라.")
     # 모델이 지어낸 인자는 버리고, 숫자로 보낸 값도 글로 맞춘다
     clean = {k: str(v).strip() for k, v in args.items() if k in found.params and v is not None}
     missing = [k for k in found.spec["function"]["parameters"]["required"] if not clean.get(k)]
     if missing:
-        raise SkillError("조금 더 자세히 말해 주세요.")
+        raise SkillError("조금 더 자세히 말해 줘.")
     result = found.call(**clean)
     return await result if inspect.isawaitable(result) else result
 
@@ -72,7 +72,7 @@ def day(value: str, name: str = "날짜") -> date:
     try:
         return date.fromisoformat(value[:10])
     except ValueError as e:
-        raise SkillError(f"{name}를 알아듣지 못했어요. 다시 말해 주세요.") from e
+        raise SkillError(f"{name}를 알아듣지 못했어. 다시 말해 줘.") from e
 
 
 def clock(value: str) -> str:
@@ -81,7 +81,7 @@ def clock(value: str) -> str:
         return ""
     m = re.fullmatch(r"(\d{1,2}):(\d{1,2})(?::\d+)?", value.strip())
     if not m or int(m[1]) > 23 or int(m[2]) > 59:
-        raise SkillError("시각을 알아듣지 못했어요. 다시 말해 주세요.")
+        raise SkillError("시각을 알아듣지 못했어. 다시 말해 줘.")
     return f"{int(m[1]):02}:{int(m[2]):02}"
 
 

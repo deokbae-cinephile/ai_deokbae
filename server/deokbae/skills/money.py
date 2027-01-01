@@ -19,7 +19,7 @@ def won(value: str) -> int:
         return sign * int(text)
     m = re.fullmatch(r"(?:(\d+(?:\.\d+)?)만)?(?:(\d+)천)?(?:(\d+)백)?(\d+)?", text)
     if not text or not m:
-        raise SkillError("금액을 알아듣지 못했어요. 다시 말해 주세요.")
+        raise SkillError("금액을 알아듣지 못했어. 다시 말해 줘.")
     return sign * round(float(m[1] or 0) * 10000 + int(m[2] or 0) * 1000 + int(m[3] or 0) * 100 + int(m[4] or 0))
 
 
@@ -67,7 +67,7 @@ def card(month: str, items: list[dict], title: str) -> dict:
 def add_expense(name: str, amount: str, group: str = "기타", date: str = "") -> Answer:
     value, on = won(amount), day(date) if date else store.now().date()
     if not value or abs(value) > 1_000_000_000:
-        raise SkillError("금액을 알아듣지 못했어요. 다시 말해 주세요.")
+        raise SkillError("금액을 알아듣지 못했어. 다시 말해 줘.")
     group = group if group in KINDS else "기타"
     month = on.isoformat()[:7]
     vault.add_row(
@@ -80,9 +80,9 @@ def add_expense(name: str, amount: str, group: str = "기타", date: str = "") -
     items = entries(month)
     total = sum(e["amount"] for e in items if e["group"] == group)
     return Answer(
-        say=f"{name} {value:,}원 적었어요. 이번 달 {josa(group, '은', '는')} {total:,}원이에요."
+        say=f"{name} {value:,}원 적었어. 이번 달 {josa(group, '은', '는')} {total:,}원이야."
         if month == store.stamp()[:7]
-        else f"{name} {value:,}원 적었어요.",
+        else f"{name} {value:,}원 적었어.",
         cards=[card(month, items, f"{int(month[5:])}월 가계부")],
     )
 
@@ -94,10 +94,10 @@ def sum_expenses(month: str = "", group: str = "") -> Answer:
     items = [e for e in entries(month) if not group or e["group"] == group]
     label = "이번 달" if month == store.stamp()[:7] else f"{int(month[5:])}월"
     if not items:
-        return Answer(say=f"{label} {group + ' ' if group else ''}기록이 없어요.")
+        return Answer(say=f"{label} {group + ' ' if group else ''}기록이 없어.")
     total = sum(e["amount"] for e in items)
     return Answer(
-        say=f"{label} {josa(group or '지출', '은', '는')} {len(items)}건, 모두 {total:,}원이에요.",
+        say=f"{label} {josa(group or '지출', '은', '는')} {len(items)}건, 모두 {total:,}원이야.",
         cards=[card(month, items, f"{label} {group or '가계부'}")],
     )
 
