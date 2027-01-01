@@ -60,6 +60,8 @@ def test_부른_것이_아니면_들은_말을_돌려주지_않는다(client, mo
     assert client.post("/api/listen?wake=true", content=b"x").json() == {"called": True, "text": "내일 비 와?"}
     client.post("/api/words", json={"text": "벵에돔"})
     assert client.post("/api/listen", content=b"x").json() == {"text": "벵에돔"}
+    heard.append("덕대형 내일 비 와?")
+    assert client.post("/api/listen", content=b"x").json() == {"text": "덕배형, 내일 비 와?"}
 
 
 def test_소리가_아닌_것은_안내한다(client):

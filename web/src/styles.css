@@ -1,0 +1,42 @@
+@import 'tailwindcss';
+
+@font-face {
+  font-family: Galmuri11;
+  src: url('/fonts/Galmuri11.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: Galmuri11;
+  src: url('/fonts/Galmuri11-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+
+/* 값은 documents/DESIGN.md */
+@theme {
+  --color-ink: #39ff14;
+  --color-soft: #2ad40e;
+  --color-line: #178a0a;
+  --color-ground: #000;
+  --color-inverse: #021002;
+  --font-sans: Galmuri11, system-ui, sans-serif;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font-size: 16px;
+  line-height: 1.6;
+}
+button {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
