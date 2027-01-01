@@ -1,0 +1,7 @@
+.gradle
+.kotlin
+build
+# SDK 위치와 내 접속 주소(deokbae.url). 공개하지 않는다
+local.properties
+*.apk
+*.jks

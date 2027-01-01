@@ -1,0 +1,12 @@
+<resources>
+    <color name="ink">#39FF14</color>
+    <color name="soft">#2AD40E</color>
+    <color name="ground">#000000</color>
+
+    <style name="Deokbae" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ground</item>
+        <item name="android:colorAccent">@color/ink</item>
+        <item name="android:windowSplashScreenBackground">@color/ground</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+    </style>
+</resources>

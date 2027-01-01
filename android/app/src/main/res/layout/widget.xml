@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 위젯은 앱의 글꼴을 쓰지 못해, 글자를 그림으로 그려 넣는다 (TodayWidget.kt) -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/ground"
+    android:contentDescription="@string/speak"
+    android:padding="14dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingTop="64dp">
+
+        <!-- 글이 차지하고 남은 자리를 얼굴이 모두 쓴다 -->
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:importantForAccessibility="no"
+            android:paddingVertical="26dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/face" />
+
+        <ImageView
+            android:id="@+id/say"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:importantForAccessibility="no"
+            android:scaleType="center" />
+    </LinearLayout>
+
+    <!-- 머리가 둥글어 비는 위쪽 두 귀퉁이 -->
+    <LinearLayout
+        android:id="@+id/weather"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:orientation="vertical"
+        android:visibility="invisible">
+
+        <ImageView android:id="@+id/temp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:importantForAccessibility="no" />
+
+        <ImageView android:id="@+id/sky" android:layout_width="wrap_content" android:layout_height="wrap_content" android:importantForAccessibility="no" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/todo"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:gravity="end"
+        android:orientation="vertical"
+        android:visibility="invisible">
+
+        <ImageView android:id="@+id/count" android:layout_width="wrap_content" android:layout_height="wrap_content" android:importantForAccessibility="no" />
+
+        <ImageView android:id="@+id/todo_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:importantForAccessibility="no" />
+    </LinearLayout>
+</FrameLayout>

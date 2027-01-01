@@ -44,3 +44,10 @@ logs
 # IDE
 .vscode/
 .idea/
+
+# 받아쓰기 도우미 빌드 결과
+voice/build
+# 덕배 목소리 도우미의 파이썬
+voice/venv
+.ruff_cache
+.pytest_cache

@@ -1,6 +1,14 @@
 # AGENTS.md — 프로젝트 에이전트 지침서
 
-AI 개발 에이전트가 AI 덕배를 개발·테스트할 때 지키는 규칙입니다. 아직 코드가 없어 실행·검사 명령은 적지 않았습니다. 코드를 더하는 PR에서 실제 명령과 구조로 채웁니다.
+AI 개발 에이전트가 AI 덕배를 개발·테스트할 때 지키는 규칙입니다. 구조는 `README.md`에 있습니다.
+
+```bash
+cd server && venv/bin/ruff check . && venv/bin/ruff format --check . && venv/bin/python -m pytest -q
+cd web && npm run lint && npm run format:check && npm test && npm run build
+cd android && ./gradlew assembleDebug testDebugUnitTest lintDebug   # JDK 21
+```
+
+손으로 확인할 때는 `DEOKBAE_DATA`·`DEOKBAE_VAULT`·`DEOKBAE_BACKUP`·`DEOKBAE_PORT`를 임시 값으로 바꿔 실제 기록과 섞이지 않게 합니다.
 
 ---
 
@@ -32,9 +40,10 @@ AI 개발 에이전트가 AI 덕배를 개발·테스트할 때 지키는 규칙
 ---
 
 ## 4. 기술 스택과 코딩 원칙
-- **화면**: React, Vite, TypeScript(strict), Tailwind CSS, Zod. PWA로 만든다.
+- **화면**: React, Vite, TypeScript(strict), Tailwind CSS, Zod.
+- **안드로이드**: Kotlin 앱이 서버의 화면을 WebView로 보이고, 위젯만 따로 그린다. 라이브러리를 더하지 않는다. 접속 주소는 빌드할 때 넘기고 저장소에 적지 않는다.
 - **서버**: Python, FastAPI, SQLite. 동기 작업은 `asyncio.to_thread`로 부른다.
-- **음성**: macOS 내장 받아쓰기(`SpeechTranscriber`)와 목소리를 Swift 도우미로 부른다. macOS 26 이상.
+- **음성**: macOS 내장 받아쓰기(`SpeechTranscriber`)를 Swift 도우미로 부른다. 말하기는 Qwen3-TTS(mlx-audio) 도우미 `voice/deokbae-tts.py`를 켜 두고 쓰며, 안 되면 맥 내장 `say`로 읽는다. 본 목소리는 `data/voice-ref/`에 두고 커밋하지 않는다. macOS 26 이상.
 - **LLM**: LM Studio의 OpenAI 호환 API. 모델 이름은 설정에서 읽고 코드에 박지 않는다.
 - **원칙**: 요청한 기능만 가장 단순하게. `any`·`as` 단언 금지, 외부 입력은 검증, 로딩·오류·빈 상태 처리.
 - **이식성**: 다른 맥으로 옮겨 쓴다. 경로·계정·접속 주소를 코드에 박지 않는다.
@@ -65,8 +74,9 @@ AI 개발 에이전트가 AI 덕배를 개발·테스트할 때 지키는 규칙
 
 ## 7. 화면(UI) 규칙
 - PixelCorp의 디자인을 따른다: 형광 초록 한 색, 갈무리 픽셀 글꼴(12px·24px), 2px 테두리, 둥근 모서리 없음. 값과 입 모양은 `documents/DESIGN.md`.
-- **얼굴**: 원본은 `assets/deokbae.png`(128×128). 인상·색·비율은 그대로 두고 입과 눈만 바꿔 그린다. `prefers-reduced-motion`이면 정지 그림을 보인다.
+- **얼굴**: 사용자가 확정한 3D 얼굴(`web/src/faceModel.ts`)의 모양·색을 바꾸지 않는다. 눈·입·고개만 부드럽게 움직인다. `prefers-reduced-motion`이면 정지 그림을 보인다.
 - **웹 표준과 접근성**: KWCAG 2.2·WCAG 2.2(키보드, 명도 대비, `alt`, ARIA, 초점 관리). 듣는 중·생각하는 중·말하는 중은 `role="status"`로 알린다.
+- **말투**: 형처럼 편한 표준어 반말. **사용자에게 어떤 호칭도 붙이지 않는다**(이름·너·야·동생 등, 예외 없음). 답은 `server/deokbae/manner.py`가 한 번 더 거른다. 화면·알림·오류 글도 같다.
 - 이름과 말투는 설정에서 바꿀 수 있게 하고 코드에 박지 않는다.
 
 ---

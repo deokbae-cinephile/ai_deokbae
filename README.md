@@ -1,14 +1,20 @@
 # AI 덕배
-<img src="assets/deokbae.png" alt="초록색 픽셀 얼굴에 짙은 머리와 수염이 있는 AI 덕배" width="128" height="128">
+<img src="web/public/icon-512.png" alt="검은 바탕에 초록색 민머리, 일자 눈썹과 턱수염이 있는 덕배의 얼굴" width="128" height="128">
 
-**말로 물으면 말로 답하는 개인 비서**예요. 내 맥에서 돌고, 휴대폰과 맥에 앱처럼 설치해 써요.
+**말로 물으면 말로 답하는 개인 비서**예요. 내 맥에서 돌고, 휴대폰 홈 화면의 위젯을 누르면 바로 말할 수 있어요.
 
-> **지금 상태:** 기획을 마치고 개발을 준비하고 있어요. 아직 실행할 수 있는 코드는 없고, 아래 기능은 만들 계획이에요.
+> **지금 상태:** 위젯을 눌러 말하고 소리로 답을 듣는 데까지 돼요. 알림, 브리핑, 기록 화면은 만들고 있어요([로드맵](./documents/ROADMAP.md)).
+
+<p>
+  <img src="assets/widget.png" alt="검은 홈 화면 위의 위젯. 덕배 얼굴 아래에 오늘 일정을 알려 주는 한마디가 있고, 위 양쪽에 기온과 할 일 수" width="240">
+  <img src="assets/chat.png" alt="덕배 얼굴 아래로 내일 일정을 묻고 답한 대화가 보이는 화면" width="240">
+</p>
 
 ## 목차
 - [한눈에 보기](#한눈에-보기)
 - [개발 순서](#개발-순서)
 - [기술 스택](#기술-스택)
+- [설치와 실행](#설치와-실행)
 - [프로젝트 구조](#프로젝트-구조)
 - [개인 정보](#개인-정보)
 - [관련 문서](#관련-문서)
@@ -17,9 +23,10 @@
 한 사람이 쓰는 비서예요. 음성 인식, 답변, 목소리까지 모두 맥 안에서 처리해요.
 
 **대화**
+- **위젯**: 홈 화면에 덕배가 오늘 일정과 챙길 것을 한마디로 알려 주고, 누르면 바로 들어요
 - **음성**: 단추를 누르고 말하면 소리로 답하고, 글과 자료(일정·문서·사진)를 함께 보여 줘요
-- **얼굴**: 픽셀 얼굴의 입이 말에 맞춰 움직여요
-- **"덕배야" 호출**: 앱을 열어 둔 동안이나 집에 켜 둔 맥에게 부르면 반응해요
+- **얼굴**: 초록 점으로 그린 3D 얼굴이 듣고, 생각하고, 목소리 크기에 맞춰 입을 움직여요
+- **"덕배형" 호출**: 앱을 열어 둔 동안이나 집에 켜 둔 맥에게 부르면 반응해요
 
 **챙겨 주는 일**
 - **일정과 기념일**: 음력 생일까지 7일 전, 전날, 당일에 푸시로 알려요
@@ -42,27 +49,41 @@
 5. **날씨·출조·브리핑**: 아침 브리핑과 저녁 정리
 6. **문서와 기억**: 문서 찾기, 메모, 공유로 저장
 7. **검색·사진·기록**: 인터넷 검색, 사진, 가계부, 건강 기록
-8. **"덕배야" 호출**
+8. **"덕배형" 호출**
 
 ## 기술 스택
-쓰기로 정한 것이에요.
-
-- **화면:** React, Vite, TypeScript, Tailwind CSS, Zod (PWA)
+- **화면:** React, Vite, TypeScript, Tailwind CSS, Zod, WebGL2(3D 얼굴)
+- **안드로이드:** Kotlin(앱과 홈 화면 위젯, 덧붙인 라이브러리 없음)
 - **서버:** Python, FastAPI, SQLite
-- **음성:** macOS 내장 받아쓰기와 목소리(Swift 도우미)
+- **음성:** macOS 내장 받아쓰기(Swift 도우미), Qwen3-TTS로 만든 덕배 목소리(mlx-audio)
 - **LLM:** LM Studio(OpenAI 호환 API, 로컬 모델)
-- **테스트:** Vitest, Testing Library, axe, Playwright, pytest
+- **테스트:** pytest, Vitest, Testing Library, axe, JUnit
 - **접속:** Tailscale Serve(내 기기만)
 
-화면 디자인은 [PixelCorp](https://github.com/deokbae-cinephile/PixelCorp)의 초록 단말기 화면을 이어받아요.
+화면 디자인은 [PixelCorp](https://github.com/deokbae-cinephile/PixelCorp)의 초록 단말기 화면을 이어받아요. 글꼴은 [갈무리](https://github.com/quiple/galmuri)(SIL OFL 1.1)예요.
+
+## 설치와 실행
+macOS 26 이상, Python 3.14 이상, Node.js, LM Studio, Tailscale이 필요해요. 안드로이드 앱을 만들려면 JDK 21과 Android SDK도 있어야 해요.
+
+```bash
+./scripts/deokbae setup    # 설치와 빌드
+./scripts/deokbae start    # 맥을 켤 때마다 저절로 켜지게 하고, 내 기기에서만 보이는 주소를 열기
+./scripts/deokbae apk      # 안드로이드 설치 파일 만들기 (휴대폰에서 열 주소를 알려 줘요)
+./scripts/deokbae status   # 상태와 주소
+./scripts/deokbae stop     # 끄기
+```
+
+덕배 목소리를 설치하는 방법은 [아키텍처](./documents/ARCHITECTURE.md#덕배-목소리)에 있어요. 없으면 맥 내장 목소리로 읽어요.
 
 ## 프로젝트 구조
 ```
-assets/     얼굴 원본 그림
+android/    안드로이드 앱과 홈 화면 위젯
+web/        대화 화면과 3D 얼굴
+server/     대화·일정·알림·문서 찾기
+voice/      받아쓰기와 목소리 도우미
+scripts/    설치하고 켜고 끄는 도구
 documents/  공개 문서(로드맵·구조·디자인·문서 형식)
-.github/    자동 검사(CI)
 ```
-코드 폴더는 개발을 시작하면 더해요.
 
 ## 개인 정보
 이 저장소는 공개지만, 쓰는 사람의 정보는 올리지 않아요.
