@@ -48,6 +48,14 @@ def add(text: str, topic: str = "", old: str = "") -> str | None:
     return line
 
 
+_AVOID = re.compile(r"([가-힣]{1,10}?)(?:을|를|은|는|이|가)?\s*(?:알레르기|(?:전혀\s*)?(?:못|안)\s*먹|먹지\s*(?:않|못)|싫어)")
+
+
+def avoids() -> list[str]:
+    """못 먹거나 싫어한다고 기억한 것. 추천에서 뺀다"""
+    return [m[1] for item in everything() for m in _AVOID.finditer(item["text"]) if len(m[1]) > 1]
+
+
 def remove(line: str) -> bool:
     """방금 한 기억을 없던 일로 한다. 바꾸며 그은 취소선은 되돌리지 않는다"""
     return bool(_LINE.fullmatch(line)) and vault.replace_line(vault.area("기억"), line, None)

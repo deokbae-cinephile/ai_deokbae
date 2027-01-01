@@ -9,7 +9,7 @@ from .skills.registry import josa
 
 async def _weather(on: date) -> tuple[str, list[dict], str]:
     """(문장, 카드, 빠진 것)"""
-    place = store.settings()["place"]
+    place = (weather.spot() or {}).get("place", "")
     try:
         found = await weather.home(on)
     except SkillError:
@@ -85,6 +85,8 @@ async def evening() -> dict:
     parts.append(f"내일은 {_listed(names)} 있어." if names else "내일 일정은 없어.")
     if events:
         cards.append(schedule.card(events, "내일 일정"))
+    # 일정에 적어 둔 준비물
+    parts += [f"{e['name']}에는 {josa(e['memo'], '을', '를')} 챙겨." for e in events if e["memo"]]
     if fishing:
         cards.append({"kind": "trips", "title": "내일 출조", "items": fishing, "at": store.stamp()})
     said, shown, gone = await _weather(tomorrow)

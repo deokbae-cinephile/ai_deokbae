@@ -8,7 +8,7 @@ from typing import Any
 
 import httpx
 
-from . import config
+from . import config, store
 
 # 이 시간 동안 쓰지 않으면 LM Studio가 모델을 메모리에서 내린다
 TTL = 3600
@@ -27,7 +27,7 @@ def clean(text: str) -> str:
 def _body(messages: list[dict], **more: Any) -> dict:
     # 생각하는 과정을 끄면 첫 글자가 빨라진다 (2026-12-25 시험)
     return {
-        "model": config.LLM_MODEL,
+        "model": model(),
         "messages": messages,
         "temperature": 0.3,
         "ttl": TTL,
@@ -83,6 +83,21 @@ async def ask(messages: list[dict], max_tokens: int = 400) -> str:
         raise LlmError("모델이 답하지 못했어.") from e
 
 
+def model() -> str:
+    """답할 모델. 설정에서 고르지 않았으면 기본 모델"""
+    return store.settings()["model"] or config.LLM_MODEL
+
+
+async def models() -> list[str]:
+    """LM Studio에서 고를 수 있는 대화 모델"""
+    try:
+        async with httpx.AsyncClient(timeout=3) as client:
+            found = (await client.get(config.LLM_URL.removesuffix("/v1") + "/api/v0/models")).json().get("data", [])
+    except httpx.HTTPError, ValueError:
+        return []
+    return [m["id"] for m in found if m.get("type") in ("llm", "vlm") and "assistant" not in m["id"]]
+
+
 async def loaded() -> str:
     """ready(바로 답함)·cold(깨워야 함)·off(LM Studio가 꺼짐)"""
     try:
@@ -91,7 +106,7 @@ async def loaded() -> str:
             models = response.json().get("data", [])
     except httpx.HTTPError, ValueError:
         return "off"
-    return "ready" if any(m.get("id") == config.LLM_MODEL and m.get("state") == "loaded" for m in models) else "cold"
+    return "ready" if any(m.get("id") == model() and m.get("state") == "loaded" for m in models) else "cold"
 
 
 _waking: asyncio.Task | None = None

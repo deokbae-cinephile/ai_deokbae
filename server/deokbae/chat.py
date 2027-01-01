@@ -9,7 +9,7 @@ from collections.abc import AsyncIterator
 from datetime import datetime, timedelta
 
 from . import dates, llm, manner, skills, store, vault, voice, words
-from .skills import memory, places, schedule, web
+from .skills import memory, places, schedule
 
 ROUNDS = 3
 _YES = re.compile(r"(응|네|예|어|그래|맞아|맞아요|좋아|좋아요|ㅇㅇ|오케이|확인|저장|등록|해줘|해주세요|부탁해)+")
@@ -28,7 +28,7 @@ def system() -> str:
             "한글로만 쓰고 한자나 외국어를 섞지 않는다. 표, 제목, 굵은 글씨, 이모지를 쓰지 않는다.",
             "일정·할 일·알림·날씨·기록을 묻거나 부탁하면 다른 말 없이 바로 도구를 쓴다. 도구를 쓰지 않고 했다고 말하지 않는다.",
             "인사나 잡담에는 도구를 쓰지 않는다.",
-            "사용자가 적어 둔 것이나 개인적인 일을 물으면 문서에서 찾는다. 모르면 모른다고 말하고 지어내지 않는다. 오늘 소식처럼 네가 알 수 없는 것은 모른다고 한다.",
+            "사용자가 적어 둔 것이나 개인적인 일을 물으면 문서에서 찾는다. 모르면 모른다고 말하고 지어내지 않는다. 오늘 소식이나 확실하지 않은 사실은 묻지 말고 바로 인터넷에서 찾는다.",
             "의학 진단이나 처방을 하지 않는다.",
         )
     )
@@ -103,8 +103,6 @@ class Speaker:
 
 async def confirm(action: str, args: dict) -> skills.Answer:
     """확인받은 일을 한다"""
-    if action == "web":
-        return await web.look_up(str(args.get("query") or ""))
     if action == "remove":
         return skills.Answer(say="지웠어." if schedule.remove(str(args.get("line") or "")) else "이미 바뀌었거나 없는 일정이야.")
     name = schedule.save(action, args)
@@ -164,9 +162,10 @@ async def respond(
     # 다른 화면에서 물은 것을 이 화면의 "응"으로 확정하지 않는다
     if waiting and card_id and waiting["id"] != card_id:
         waiting = None
-    web.asked.set(text)
     # 약 100m로 줄여, 정확한 위치를 밖으로 보내지 않는다
     places.position.set((round(where[0], 3), round(where[1], 3)) if where else None)
+    if where:
+        store.save_settings({"here": [round(where[0], 2), round(where[1], 2)]})
 
     async def answer(result: skills.Answer) -> AsyncIterator[dict]:
         nonlocal said
@@ -275,6 +274,18 @@ async def respond(
     yield {"type": "done", "id": message_id}
     async for event in learn(text, said):
         yield event
+
+
+async def read_aloud(text: str) -> AsyncIterator[dict]:
+    """글을 덕배 목소리로 읽는다 (브리핑 듣기)"""
+    speaker = Speaker(True, store.settings()["voice"])
+    speaker.feed(text)
+    speaker.finish()
+    try:
+        async for event in speaker.ready(wait=True):
+            yield event
+    finally:
+        speaker.stop()
 
 
 _FACT = re.compile(
