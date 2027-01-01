@@ -15,6 +15,7 @@ function words(item: api.Item) {
     item.value,
     won(item.amount),
     item.place,
+    item.far,
     item.due && `(${item.due}까지)`,
   )
 }
@@ -23,6 +24,7 @@ function words(item: api.Item) {
 export function CardView({ card, onConfirm }: { card: api.Card; onConfirm?: () => void }) {
   const [gone, setGone] = useState<string[]>([])
   const [error, setError] = useState('')
+  const [moved, setMoved] = useState(false)
   const link = safe(card.url)
   // 여러 개 가운데 고르라고 한 목록에서는 누르면 바로 한다
   const pick = card.removable
@@ -36,6 +38,16 @@ export function CardView({ card, onConfirm }: { card: api.Card; onConfirm?: () =
     try {
       await pick?.run(line)
       setGone((all) => [...all, line])
+    } catch (e) {
+      setError(e instanceof api.ApiError ? e.message : '잘 안 됐어. 다시 해 줘.')
+    }
+  }
+
+  async function later(to: string) {
+    setError('')
+    try {
+      for (const item of card.items ?? []) if (item.line) await api.postpone(item.line, to)
+      setMoved(true)
     } catch (e) {
       setError(e instanceof api.ApiError ? e.message : '잘 안 됐어. 다시 해 줘.')
     }
@@ -81,10 +93,29 @@ export function CardView({ card, onConfirm }: { card: api.Card; onConfirm?: () =
           })}
         </ul>
       )}
+      {card.total != null && <p>모두 {won(card.total)}</p>}
+      {card.postpone && !!card.items?.length && (
+        <button
+          type="button"
+          onClick={() => void later(card.postpone ?? '')}
+          className="min-h-11 border-2 border-line px-4"
+        >
+          {moved ? '내일로 넘겼어' : '모두 내일로'}
+        </button>
+      )}
+      {!!card.links?.length && (
+        <p className="flex flex-wrap gap-2">
+          {card.links.map((app) => (
+            <a key={app.name} href={app.url} className="mt-1 min-h-11 content-center border-2 border-line px-4">
+              {app.name}
+            </a>
+          ))}
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
       {link && (
         <a href={link} target="_blank" rel="noreferrer" className="inline-block min-h-11 content-center underline">
-          지도·링크 열기
+          {card.kind === 'map' || card.kind === 'places' ? '네이버 지도에서 보기' : '링크 열기'}
         </a>
       )}
       {card.kind === 'confirm' && onConfirm && (
